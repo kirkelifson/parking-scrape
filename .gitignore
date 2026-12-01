@@ -1,1 +1,16 @@
+# Local configuration
 .env
+.env.*
+!.env.example
+
+# Source archive and generated replay data
+/parking.sqlite
+/parking.sqlite-journal
+/parking.sqlite-shm
+/parking.sqlite-wal
+/visualization/data/
+
+# Local tooling artifacts
+.DS_Store
+__pycache__/
+*.py[cod]
