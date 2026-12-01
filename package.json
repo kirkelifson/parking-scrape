@@ -1,0 +1,13 @@
+{
+  "name": "parking-scrape",
+  "private": true,
+  "scripts": {
+    "lint": "eslint visualization",
+    "check:syntax": "for file in visualization/*.js visualization/*.cjs; do node --check \"$file\" || exit 1; done",
+    "test": "node --test visualization/test_*.cjs"
+  },
+  "devDependencies": {
+    "eslint": "10.16.0",
+    "globals": "16.5.0"
+  }
+}

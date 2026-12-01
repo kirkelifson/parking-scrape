@@ -132,8 +132,30 @@ the `football-cache` volume when migrating hosts; don't remove it with
 `docker compose down -v` unless you want to reset to the bundled history.
 The browser reads the refreshed cache on reload.
 
-Replay tests: `node --test visualization/test_*.cjs` and
-`python3 -m unittest discover -s visualization`.
+## Continuous integration
+
+GitHub Actions runs on pull requests and pushes to `master`. The checks do
+not need scraper credentials, PostgreSQL, or a real parking archive. To run
+the same checks locally with Node 24, Python 3.13, the Ruby version in
+`.ruby-version`, actionlint, and Docker Compose:
+
+```bash
+bundle install
+for file in Gemfile *.rb; do ruby -c "$file" || exit 1; done
+bundle exec rubocop
+npm ci --ignore-scripts
+npm run lint
+npm run check:syntax
+npm test
+python3 -m pip install ruff==0.17.6  # Use a virtual environment locally.
+ruff check --select E9,F visualization
+python3 -m compileall -q visualization
+python3 -m unittest discover -s visualization
+actionlint
+docker compose config --quiet
+docker build --check --target replay .
+docker build --check --target football .
+```
 
 ## Usage
 

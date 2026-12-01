@@ -1,4 +1,5 @@
 """Contract tests for the SQLite-to-JSON exporter (stdlib only)."""
+from contextlib import closing
 from datetime import datetime, timedelta
 import json
 from pathlib import Path
@@ -20,7 +21,7 @@ class ExportTests(unittest.TestCase):
             root = Path(root)
             db = root / 'source ?#.sqlite'
             out = root / 'data'
-            with sqlite3.connect(db) as conn:
+            with closing(sqlite3.connect(db)) as conn, conn:
                 conn.execute('CREATE TABLE parking (id INTEGER PRIMARY KEY, name TEXT, '
                              'available INTEGER, total INTEGER, created_at TEXT)')
                 conn.executemany('INSERT INTO parking(name, available, total, created_at) '

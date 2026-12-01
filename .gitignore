@@ -12,5 +12,7 @@
 
 # Local tooling artifacts
 .DS_Store
+/node_modules/
+/.ruff_cache/
 __pycache__/
 *.py[cod]
