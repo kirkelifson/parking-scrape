@@ -19,11 +19,13 @@ Git. Choose Main campus or Downtown, then click a garage to zoom in. On a Mac
 trackpad, use two fingers to pan, pinch to zoom, and drag or Option-scroll to
 orbit. With a mouse, drag to orbit and Shift-drag to pan. Use the wheel to zoom
 (Command-scroll on Mac), or the zoom buttons. On Main Campus, the Mall button
-frames Memory Mall. Use the archive calendar or date
-field to pick a day, the daily timeline to jump to an hour, the step buttons
-for individual observations, and the speed control to change playback rate.
+frames Memory Mall. Drag the archive timeline or type `YYYY-MM-DD` and press
+Enter or **Go** to jump to a day. Playback keeps running while you type and
+pauses when you submit a valid date. Use the daily timeline to jump to an hour,
+the step buttons for individual observations, and the speed control to change
+playback rate.
 
-The calendar shows the actual span of the archive, including outages. Playback
+The archive timeline shows the full date range, including outages. Playback
 opens at the recommended, well-covered weekday morning reading, jumps over
 slots without any valid observations, and marks each cut. The two timelines
 show coverage and inferred activity for the selected campus or garage. Downtown becomes

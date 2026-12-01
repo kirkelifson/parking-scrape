@@ -12,12 +12,12 @@
     const reportConsoleError = console.error;
     console.error = (...args) => { window.__errlog.push(args.map(String).join(' ')); reportConsoleError(...args); };
   </script>
-  <link rel="stylesheet" href="style.css?v=14">
+  <link rel="stylesheet" href="style.css?v=15">
   <script defer src="vendor/three.min.js?v=1"></script>
   <script defer src="campus-detail.js?v=2"></script>
   <script defer src="downtown-detail.js?v=1"></script>
   <script defer src="campus.js?v=9"></script>
-  <script defer src="replay.js?v=4"></script>
+  <script defer src="replay.js?v=5"></script>
   <script defer src="traffic.js?v=13"></script>
   <script defer src="map-layout.js?v=5"></script>
   <script defer src="landscape.js?v=5"></script>
@@ -32,7 +32,7 @@
   <script defer src="eola.js?v=2"></script>
   <script defer src="eola-scene.js?v=3"></script>
   <script defer src="scene.js?v=41"></script>
-  <script defer src="app.js?v=30"></script>
+  <script defer src="app.js?v=31"></script>
 </head>
 <body>
   <header class="masthead">
@@ -100,7 +100,14 @@
       <div class="now"><div class="clock-line"><time id="clock">—</time><span id="daylight" class="daylight" hidden></span></div><span id="status-line" class="status-line" role="status">15 MIN / FRAME</span></div>
       <label class="speed">SPEED <select id="speed" aria-label="Playback speed"><option value="0.25">0.25x</option><option value="0.5">0.5x</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option><option value="16">16×</option><option value="32">32×</option></select></label>
       <label class="game-picker" hidden><span>UCF FOOTBALL</span> <select id="games" aria-label="Jump to a home football game" disabled><option value="">Home games</option></select></label>
-      <label class="date"><span>JUMP TO</span> <input type="date" id="date" aria-label="Jump to calendar date"></label>
+      <form class="date-jump" id="date-jump">
+        <div class="date">
+          <label for="date">JUMP TO</label>
+          <input type="text" id="date" placeholder="YYYY-MM-DD" aria-label="Jump to date (YYYY-MM-DD)" aria-describedby="date-error" autocomplete="off" spellcheck="false" disabled>
+          <button type="submit" id="date-go" disabled>Go</button>
+        </div>
+        <span id="date-error" class="date-error" role="status"></span>
+      </form>
     </div>
     <div class="timelines">
       <div class="timeline">

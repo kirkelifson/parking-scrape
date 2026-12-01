@@ -4,6 +4,13 @@ const ParkingReplay = (() => {
   const SLOT = 900;
   const DAY = 86400;
 
+  function parseDate(value) {
+    const text = value.trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return null;
+    const time = Date.parse(`${text}T00:00:00Z`);
+    return Number.isFinite(time) && new Date(time).toISOString().startsWith(text) ? time / 1000 : null;
+  }
+
   function lowerBound(items, value, key = item => item[0]) {
     let left = 0, right = items.length;
     while (left < right) {
@@ -105,7 +112,7 @@ const ParkingReplay = (() => {
   }
 
   return {SLOT, DAY, lowerBound, locate, advance, coverage, flows, firstReading, hasStarted, campusAt, campusActivity,
-    dayWindow, dayFrame, daylight, frameProgress};
+    dayWindow, dayFrame, daylight, frameProgress, parseDate};
 })();
 
 if (typeof module !== 'undefined') module.exports = ParkingReplay;

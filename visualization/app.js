@@ -3,7 +3,7 @@
 (() => {
   const $ = id => document.getElementById(id);
   const {DAY, SLOT, lowerBound, locate, advance, coverage, flows, firstReading, hasStarted, campusAt, campusActivity,
-    dayWindow, dayFrame, daylight, frameProgress} = ParkingReplay;
+    dayWindow, dayFrame, daylight, frameProgress, parseDate} = ParkingReplay;
   const stamp = seconds => new Date(seconds * 1000).toISOString();
   const dateStr = seconds => stamp(seconds).slice(0, 10);
   const displayDate = new Intl.DateTimeFormat('en-US', {weekday:'short', month:'short', day:'numeric', year:'numeric', hour:'numeric', minute:'2-digit', timeZone:'UTC'});
@@ -19,6 +19,7 @@
   const dayRange = $('day-scrub');
   const badge = $('daylight');
   const date = $('date');
+  const dateGo = $('date-go');
   const status = $('status-line');
   const monthsCache = new Map();
   const rows = new Map();
@@ -184,7 +185,8 @@
     $('play').setAttribute('aria-label', playing ? 'Pause' : 'Play');
     $('prev').disabled = !canStep(-1);
     $('next').disabled = !canStep(1);
-    range.disabled = date.disabled = !manifest;
+    range.disabled = !manifest;
+    date.disabled = dateGo.disabled = startDay === undefined;
     dayRange.disabled = !ready();
   }
   function setPlaying(next) {
@@ -218,7 +220,6 @@
     clock.textContent = displayDate.format(t * 1000);
     clock.dateTime = stamp(t).slice(0, 16);
     const ymd = dateStr(t);
-    date.value = ymd;
     range.value = (Math.floor(t / DAY) * DAY - startDay) / DAY;
     range.setAttribute('aria-valuetext', ymd);
     const nextCampus = campusAt(preferredCampus, t, downtownStart);
@@ -231,6 +232,23 @@
     refreshCampusAvailability(t);
     refreshControls();
     if (j > frames.length - 4 && canStep(1) && i + 1 < manifest.months.length) getMonth(i + 1).catch(() => {});
+  }
+  function showDateError(message) {
+    $('date-error').textContent = message;
+    if (message) date.setAttribute('aria-invalid', 'true');
+    else date.removeAttribute('aria-invalid');
+  }
+  function jumpToDate(event) {
+    event.preventDefault();
+    if (startDay === undefined) return;
+    const t = parseDate(date.value);
+    const endDay = startDay + (dayCount - 1) * DAY;
+    const message = t === null ? 'Enter a valid date (YYYY-MM-DD).' :
+      t < startDay || t > endDay ? `Choose ${dateStr(startDay)} through ${dateStr(endDay)}.` : '';
+    showDateError(message);
+    if (message) { date.focus(); return; }
+    setPlaying(false);
+    void seek(t, true);
   }
   function refreshDay(t) {
     if (!day || t < day.start || t >= day.start + DAY) {
@@ -553,7 +571,8 @@
       const kickoff = game.kickoff ?? game.scheduled ?? game.day;
       void seek(kickoff, false, game);
     });
-    date.addEventListener('change', () => { if (date.value) { setPlaying(false); void seek(date.valueAsNumber / 1000, true); } });
+    $('date-jump').addEventListener('submit', jumpToDate);
+    date.addEventListener('input', () => showDateError(''));
     range.addEventListener('input', () => { setPlaying(false); void seek(startDay + Number(range.value) * DAY, true); });
     dayRange.addEventListener('input', () => {
       if (!day) return;
@@ -588,7 +607,6 @@
       downtownStart = firstReading(manifest.firstSeen, Object.keys(window.UCFCampus.downtown.garages));
       const first = manifest.months[0].first, last = manifest.months.at(-1).last;
       $('archive-range').textContent = `${dateStr(first)} → ${dateStr(last)}`;
-      date.min = dateStr(first); date.max = dateStr(last);
       startDay = Math.floor(first / DAY) * DAY;
       dayCount = Math.floor(last / DAY) - Math.floor(first / DAY) + 1;
       range.max = dayCount - 1;

@@ -1,9 +1,19 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { locate, advance, coverage, flows, firstReading, hasStarted, campusAt, campusActivity,
-  daylight, dayWindow, dayFrame, frameProgress, DAY, SLOT } = require('./replay.js');
+  daylight, dayWindow, dayFrame, frameProgress, parseDate, DAY, SLOT } = require('./replay.js');
 
 const months = [{first: 900, last: 2700}, {first: 90000, last: 91800}];
+
+test('a typed date uses midnight on the recorded clock, not local time', () => {
+  assert.equal(parseDate(' 2024-02-29 '), Date.UTC(2024, 1, 29) / 1000);
+});
+
+test('a typed date must be complete and cannot roll into a different month', () => {
+  for (const value of ['', '2025-09-', '2025-2-09', '2025-02-29', '2025-04-31', '2025-13-01']) {
+    assert.equal(parseDate(value), null, value);
+  }
+});
 
 test('seeking a calendar outage lands at the next observation', () => {
   assert.deepEqual(locate(months, 50000), {month: 1, time: 90000});
