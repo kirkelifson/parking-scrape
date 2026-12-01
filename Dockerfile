@@ -1,0 +1,18 @@
+FROM nginxinc/nginx-unprivileged:stable-alpine AS replay
+USER root
+COPY deploy/replay.conf /etc/nginx/conf.d/default.conf
+WORKDIR /srv/replay
+COPY visualization/*.js visualization/index.html visualization/style.css ./
+COPY visualization/vendor/ ./vendor/
+COPY --chmod=0644 visualization/football-games.json ./football-games.seed.json
+RUN mkdir data state
+USER 101
+EXPOSE 8080
+
+FROM python:3.13-slim AS football
+WORKDIR /opt/replay
+RUN mkdir /state && chown 10001:10001 /state
+COPY visualization/sync_football.py visualization/football-worker.py ./
+COPY --chmod=0644 visualization/football-games.json ./football-games.seed.json
+USER 10001:10001
+CMD ["python", "-u", "football-worker.py"]

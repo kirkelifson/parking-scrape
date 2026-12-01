@@ -1,0 +1,15 @@
+**
+!Dockerfile
+!deploy/
+!deploy/replay.conf
+
+!visualization/
+!visualization/*.js
+!visualization/index.html
+!visualization/style.css
+!visualization/football-games.json
+!visualization/sync_football.py
+!visualization/football-worker.py
+!visualization/vendor/
+!visualization/vendor/three.min.js
+!visualization/vendor/three.LICENSE

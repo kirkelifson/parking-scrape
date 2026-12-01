@@ -1,0 +1,31 @@
+services:
+  replay:
+    build:
+      context: .
+      target: replay
+    ports:
+      - "127.0.0.1:${REPLAY_PORT:-8143}:8080"
+    volumes:
+      - type: bind
+        source: ${PARKING_DATA_DIR:-./visualization/data}
+        target: /srv/replay/data
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: volume
+        source: football-cache
+        target: /srv/replay/state
+        read_only: true
+        volume:
+          nocopy: true
+    restart: unless-stopped
+  football:
+    build:
+      context: .
+      target: football
+    init: true
+    volumes:
+      - football-cache:/state
+    restart: unless-stopped
+volumes:
+  football-cache:
