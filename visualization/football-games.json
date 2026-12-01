@@ -1,0 +1,3018 @@
+{
+  "seasons": {
+    "2016": [
+      {
+        "attendance": 36260,
+        "completed": true,
+        "day": 1472860800,
+        "id": "400869504",
+        "linescore": {
+          "away": "SCST",
+          "ends": [
+            null,
+            null,
+            null,
+            null
+          ],
+          "periods": [
+            [
+              6,
+              0
+            ],
+            [
+              12,
+              0
+            ],
+            [
+              13,
+              0
+            ],
+            [
+              7,
+              0
+            ]
+          ]
+        },
+        "opponent": "South Carolina State",
+        "result": "win",
+        "scheduled": 1472929200,
+        "timing_checked": true
+      },
+      {
+        "attendance": 43197,
+        "completed": true,
+        "day": 1474070400,
+        "id": "400869518",
+        "linescore": {
+          "away": "MD",
+          "ends": [
+            null,
+            null,
+            null,
+            null,
+            null,
+            null
+          ],
+          "periods": [
+            [
+              7,
+              0
+            ],
+            [
+              0,
+              10
+            ],
+            [
+              7,
+              7
+            ],
+            [
+              3,
+              0
+            ],
+            [
+              7,
+              7
+            ],
+            [
+              0,
+              6
+            ]
+          ]
+        },
+        "opponent": "Maryland",
+        "result": "loss",
+        "scheduled": 1474138800,
+        "timing_checked": true
+      },
+      {
+        "attendance": 38299,
+        "completed": true,
+        "day": 1476489600,
+        "id": "400869539",
+        "linescore": {
+          "away": "TEM",
+          "ends": [
+            null,
+            null,
+            null,
+            null
+          ],
+          "periods": [
+            [
+              11,
+              7
+            ],
+            [
+              14,
+              7
+            ],
+            [
+              0,
+              6
+            ],
+            [
+              0,
+              6
+            ]
+          ]
+        },
+        "opponent": "Temple",
+        "result": "loss",
+        "scheduled": 1476559800,
+        "timing_checked": true
+      },
+      {
+        "attendance": 31571,
+        "completed": true,
+        "day": 1478304000,
+        "id": "400921256",
+        "linescore": {
+          "away": "TULN",
+          "ends": [
+            null,
+            null,
+            null,
+            null
+          ],
+          "periods": [
+            [
+              0,
+              6
+            ],
+            [
+              7,
+              0
+            ],
+            [
+              13,
+              0
+            ],
+            [
+              17,
+              0
+            ]
+          ]
+        },
+        "opponent": "Tulane",
+        "result": "win",
+        "scheduled": 1478365200,
+        "timing_checked": true
+      },
+      {
+        "attendance": 30346,
+        "completed": true,
+        "day": 1478908800,
+        "id": "400869557",
+        "linescore": {
+          "away": "CIN",
+          "ends": [
+            null,
+            null,
+            null,
+            null
+          ],
+          "periods": [
+            [
+              10,
+              0
+            ],
+            [
+              0,
+              3
+            ],
+            [
+              7,
+              0
+            ],
+            [
+              7,
+              0
+            ]
+          ]
+        },
+        "opponent": "Cincinnati",
+        "result": "win",
+        "scheduled": 1478952000,
+        "timing_checked": true
+      },
+      {
+        "attendance": 35141,
+        "completed": true,
+        "day": 1479513600,
+        "id": "400869564",
+        "linescore": {
+          "away": "TLSA",
+          "ends": [
+            null,
+            null,
+            null,
+            null
+          ],
+          "periods": [
+            [
+              8,
+              7
+            ],
+            [
+              6,
+              7
+            ],
+            [
+              0,
+              21
+            ],
+            [
+              6,
+              0
+            ]
+          ]
+        },
+        "opponent": "Tulsa",
+        "result": "loss",
+        "scheduled": 1479585600,
+        "timing_checked": true
+      }
+    ],
+    "2017": [
+      {
+        "attendance": 38063,
+        "completed": true,
+        "day": 1504137600,
+        "id": "400938591",
+        "linescore": {
+          "away": "FIU",
+          "ends": [
+            null,
+            null,
+            null,
+            null
+          ],
+          "periods": [
+            [
+              14,
+              7
+            ],
+            [
+              26,
+              3
+            ],
+            [
+              14,
+              7
+            ],
+            [
+              7,
+              0
+            ]
+          ]
+        },
+        "opponent": "Florida Intl",
+        "result": "win",
+        "scheduled": 1504202400,
+        "timing_checked": true
+      },
+      {
+        "attendance": 34022,
+        "completed": true,
+        "day": 1506729600,
+        "final": 1506809849,
+        "id": "400985406",
+        "kickoff": 1506798393,
+        "linescore": {
+          "away": "MEM",
+          "ends": [
+            1506800434,
+            1506800681,
+            1506807133,
+            1506809849
+          ],
+          "periods": [
+            [
+              6,
+              7
+            ],
+            [
+              17,
+              0
+            ],
+            [
+              7,
+              0
+            ],
+            [
+              10,
+              6
+            ]
+          ]
+        },
+        "opponent": "Memphis",
+        "result": "win",
+        "scheduled": 1506798000,
+        "timing_checked": true
+      },
+      {
+        "attendance": 40287,
+        "completed": true,
+        "day": 1507939200,
+        "final": 1508020212,
+        "halftime": [
+          1508014188,
+          1508015407
+        ],
+        "id": "400941820",
+        "kickoff": 1508007791,
+        "linescore": {
+          "away": "ECU",
+          "ends": [
+            1508010641,
+            1508014188,
+            1508017602,
+            1508020212
+          ],
+          "periods": [
+            [
+              21,
+              7
+            ],
+            [
+              21,
+              7
+            ],
+            [
+              7,
+              0
+            ],
+            [
+              14,
+              7
+            ]
+          ]
+        },
+        "opponent": "East Carolina",
+        "result": "win",
+        "scheduled": 1508007600,
+        "timing_checked": true
+      },
+      {
+        "attendance": 27606,
+        "completed": true,
+        "day": 1509148800,
+        "final": 1509220473,
+        "halftime": [
+          1509216940,
+          1509218116
+        ],
+        "id": "400986609",
+        "kickoff": 1509210339,
+        "linescore": {
+          "away": "PEAY",
+          "ends": [
+            1509212415,
+            1509216940,
+            1509220266,
+            1509220473
+          ],
+          "periods": [
+            [
+              14,
+              7
+            ],
+            [
+              31,
+              19
+            ],
+            [
+              14,
+              7
+            ],
+            [
+              14,
+              0
+            ]
+          ]
+        },
+        "opponent": "Austin Peay",
+        "result": "win",
+        "scheduled": 1509210000,
+        "timing_checked": true
+      },
+      {
+        "attendance": 29384,
+        "completed": true,
+        "day": 1510358400,
+        "final": 1510411099,
+        "id": "400941842",
+        "kickoff": 1510401735,
+        "linescore": {
+          "away": "CONN",
+          "ends": [
+            null,
+            1510404662,
+            1510408597,
+            1510411099
+          ],
+          "periods": [
+            [
+              21,
+              3
+            ],
+            [
+              7,
+              7
+            ],
+            [
+              0,
+              7
+            ],
+            [
+              21,
+              7
+            ]
+          ]
+        },
+        "opponent": "UConn",
+        "result": "win",
+        "scheduled": 1510401600,
+        "timing_checked": true
+      },
+      {
+        "attendance": 47129,
+        "completed": true,
+        "day": 1511481600,
+        "final": 1511551315,
+        "halftime": [
+          1511543947,
+          1511545187
+        ],
+        "id": "400941849",
+        "kickoff": 1511537799,
+        "linescore": {
+          "away": "USF",
+          "ends": [
+            1511540886,
+            1511543947,
+            1511547940,
+            1511551315
+          ],
+          "periods": [
+            [
+              21,
+              7
+            ],
+            [
+              0,
+              13
+            ],
+            [
+              7,
+              14
+            ],
+            [
+              21,
+              8
+            ]
+          ]
+        },
+        "opponent": "South Florida",
+        "result": "win",
+        "scheduled": 1511537400,
+        "timing_checked": true
+      },
+      {
+        "attendance": 41433,
+        "completed": true,
+        "day": 1512172800,
+        "final": 1512230359,
+        "halftime": [
+          1512222148,
+          1512223409
+        ],
+        "id": "400955151",
+        "kickoff": 1512216472,
+        "linescore": {
+          "away": "MEM",
+          "ends": [
+            1512218720,
+            1512222148,
+            1512225782,
+            1512229029,
+            null,
+            1512230359
+          ],
+          "periods": [
+            [
+              17,
+              7
+            ],
+            [
+              7,
+              24
+            ],
+            [
+              21,
+              3
+            ],
+            [
+              3,
+              14
+            ],
+            [
+              7,
+              7
+            ],
+            [
+              7,
+              0
+            ]
+          ]
+        },
+        "opponent": "Memphis",
+        "result": "win",
+        "scheduled": 1512216000,
+        "timing_checked": true
+      }
+    ],
+    "2018": [
+      {
+        "attendance": 43269,
+        "completed": true,
+        "day": 1536364800,
+        "final": 1536441727,
+        "id": "401019481",
+        "kickoff": 1536429998,
+        "linescore": {
+          "away": "SCST",
+          "ends": [
+            1536432451,
+            1536435634,
+            1536439432,
+            1536441727
+          ],
+          "periods": [
+            [
+              14,
+              0
+            ],
+            [
+              10,
+              0
+            ],
+            [
+              14,
+              0
+            ],
+            [
+              0,
+              0
+            ]
+          ]
+        },
+        "opponent": "South Carolina State",
+        "result": "win",
+        "scheduled": 1536429600,
+        "timing_checked": true
+      },
+      {
+        "attendance": 44257,
+        "completed": true,
+        "day": 1537488000,
+        "final": 1537568830,
+        "halftime": [
+          1537562006,
+          1537563252
+        ],
+        "id": "401019490",
+        "kickoff": 1537556487,
+        "linescore": {
+          "away": "FAU",
+          "ends": [
+            1537558993,
+            1537562006,
+            1537565897,
+            1537568830
+          ],
+          "periods": [
+            [
+              14,
+              7
+            ],
+            [
+              7,
+              10
+            ],
+            [
+              21,
+              6
+            ],
+            [
+              14,
+              13
+            ]
+          ]
+        },
+        "opponent": "Florida Atlantic",
+        "result": "win",
+        "scheduled": 1537556400,
+        "timing_checked": true
+      },
+      {
+        "attendance": 44904,
+        "completed": true,
+        "day": 1538179200,
+        "final": 1538244847,
+        "id": "401013136",
+        "kickoff": 1538235099,
+        "linescore": {
+          "away": "PITT",
+          "ends": [
+            1538238130,
+            1538241271,
+            1538242576,
+            1538244847
+          ],
+          "periods": [
+            [
+              14,
+              7
+            ],
+            [
+              17,
+              0
+            ],
+            [
+              7,
+              0
+            ],
+            [
+              7,
+              7
+            ]
+          ]
+        },
+        "opponent": "Pittsburgh",
+        "result": "win",
+        "scheduled": 1538235000,
+        "timing_checked": true
+      },
+      {
+        "attendance": 40856,
+        "completed": true,
+        "day": 1538784000,
+        "final": 1538862086,
+        "id": "401019500",
+        "kickoff": 1538852471,
+        "linescore": {
+          "away": "SMU",
+          "ends": [
+            null,
+            1538855194,
+            1538859247,
+            1538862086
+          ],
+          "periods": [
+            [
+              21,
+              3
+            ],
+            [
+              6,
+              7
+            ],
+            [
+              7,
+              3
+            ],
+            [
+              14,
+              7
+            ]
+          ]
+        },
+        "opponent": "SMU",
+        "result": "win",
+        "scheduled": 1538852400,
+        "timing_checked": true
+      },
+      {
+        "attendance": 41153,
+        "completed": true,
+        "day": 1541030400,
+        "final": 1541114676,
+        "halftime": [
+          1541107392,
+          1541110692
+        ],
+        "id": "401019517",
+        "kickoff": 1541101808,
+        "linescore": {
+          "away": "TEM",
+          "ends": [
+            1541103636,
+            1541107392,
+            1541111284,
+            1541114676
+          ],
+          "periods": [
+            [
+              14,
+              17
+            ],
+            [
+              14,
+              17
+            ],
+            [
+              14,
+              0
+            ],
+            [
+              10,
+              6
+            ]
+          ]
+        },
+        "opponent": "Temple",
+        "result": "win",
+        "scheduled": 1541100600,
+        "timing_checked": true
+      },
+      {
+        "attendance": 44738,
+        "completed": true,
+        "day": 1541808000,
+        "final": 1541862046,
+        "halftime": [
+          1541856124,
+          1541857339
+        ],
+        "id": "401019523",
+        "kickoff": 1541851333,
+        "linescore": {
+          "away": "NAVY",
+          "ends": [
+            1541853521,
+            1541856124,
+            1541859098,
+            1541862046
+          ],
+          "periods": [
+            [
+              14,
+              0
+            ],
+            [
+              7,
+              3
+            ],
+            [
+              7,
+              7
+            ],
+            [
+              7,
+              14
+            ]
+          ]
+        },
+        "opponent": "Navy",
+        "result": "win",
+        "scheduled": 1541851200,
+        "timing_checked": true
+      },
+      {
+        "attendance": 47795,
+        "completed": true,
+        "day": 1542412800,
+        "final": 1542497648,
+        "halftime": [
+          1542491387,
+          1542492671
+        ],
+        "id": "401019531",
+        "kickoff": 1542485688,
+        "linescore": {
+          "away": "CIN",
+          "ends": [
+            1542488237,
+            1542491387,
+            1542495093,
+            1542497648
+          ],
+          "periods": [
+            [
+              7,
+              6
+            ],
+            [
+              14,
+              0
+            ],
+            [
+              7,
+              0
+            ],
+            [
+              10,
+              7
+            ]
+          ]
+        },
+        "opponent": "Cincinnati",
+        "result": "win",
+        "scheduled": 1542484800,
+        "timing_checked": true
+      },
+      {
+        "attendance": 45176,
+        "completed": true,
+        "day": 1543622400,
+        "final": 1543692368,
+        "halftime": [
+          1543685497,
+          1543687061
+        ],
+        "id": "401056699",
+        "kickoff": 1543679319,
+        "linescore": {
+          "away": "MEM",
+          "ends": [
+            1543681834,
+            1543685497,
+            1543689107,
+            1543692368
+          ],
+          "periods": [
+            [
+              7,
+              24
+            ],
+            [
+              14,
+              14
+            ],
+            [
+              14,
+              3
+            ],
+            [
+              21,
+              0
+            ]
+          ]
+        },
+        "opponent": "Memphis",
+        "result": "win",
+        "scheduled": 1543679100,
+        "timing_checked": true
+      }
+    ],
+    "2019": [
+      {
+        "attendance": 44073,
+        "completed": true,
+        "day": 1567036800,
+        "final": 1567120293,
+        "id": "401117853",
+        "kickoff": 1567107314,
+        "linescore": {
+          "away": "FAMU",
+          "ends": [
+            1567110354,
+            1567114380,
+            1567118169,
+            1567120293
+          ],
+          "periods": [
+            [
+              17,
+              0
+            ],
+            [
+              31,
+              0
+            ],
+            [
+              7,
+              0
+            ],
+            [
+              7,
+              0
+            ]
+          ]
+        },
+        "opponent": "Florida A&M",
+        "result": "win",
+        "scheduled": 1567107000,
+        "timing_checked": true
+      },
+      {
+        "attendance": 45008,
+        "completed": true,
+        "day": 1568419200,
+        "final": 1568488185,
+        "halftime": [
+          1568481816,
+          1568483050
+        ],
+        "id": "401114208",
+        "kickoff": 1568475400,
+        "linescore": {
+          "away": "STAN",
+          "ends": [
+            1568479169,
+            1568481816,
+            1568485187,
+            1568488185
+          ],
+          "periods": [
+            [
+              28,
+              7
+            ],
+            [
+              10,
+              0
+            ],
+            [
+              0,
+              3
+            ],
+            [
+              7,
+              17
+            ]
+          ]
+        },
+        "opponent": "Stanford",
+        "result": "win",
+        "scheduled": 1568475000,
+        "timing_checked": true
+      },
+      {
+        "attendance": 44164,
+        "completed": true,
+        "day": 1569628800,
+        "final": 1569709500,
+        "halftime": [
+          1569703278,
+          1569705033
+        ],
+        "id": "401117872",
+        "kickoff": 1569697548,
+        "linescore": {
+          "away": "CONN",
+          "ends": [
+            1569700448,
+            1569703278,
+            1569706796,
+            1569709500
+          ],
+          "periods": [
+            [
+              28,
+              0
+            ],
+            [
+              14,
+              0
+            ],
+            [
+              14,
+              7
+            ],
+            [
+              0,
+              14
+            ]
+          ]
+        },
+        "opponent": "UConn",
+        "result": "win",
+        "scheduled": 1569697200,
+        "timing_checked": true
+      },
+      {
+        "attendance": 42906,
+        "completed": true,
+        "day": 1571443200,
+        "final": 1571525934,
+        "id": "401117884",
+        "kickoff": 1571512294,
+        "linescore": {
+          "away": "ECU",
+          "ends": [
+            1571515266,
+            1571518388,
+            1571522857,
+            1571525934
+          ],
+          "periods": [
+            [
+              21,
+              0
+            ],
+            [
+              14,
+              6
+            ],
+            [
+              6,
+              16
+            ],
+            [
+              0,
+              6
+            ]
+          ]
+        },
+        "opponent": "East Carolina",
+        "result": "win",
+        "scheduled": 1571511600,
+        "timing_checked": true
+      },
+      {
+        "attendance": 41361,
+        "completed": true,
+        "day": 1572652800,
+        "final": 1572709140,
+        "halftime": [
+          1572702034,
+          1572703295
+        ],
+        "id": "401117895",
+        "kickoff": 1572696128,
+        "linescore": {
+          "away": "HOU",
+          "ends": [
+            1572698867,
+            1572702034,
+            1572705966,
+            1572709140
+          ],
+          "periods": [
+            [
+              14,
+              17
+            ],
+            [
+              7,
+              6
+            ],
+            [
+              21,
+              0
+            ],
+            [
+              2,
+              6
+            ]
+          ]
+        },
+        "opponent": "Houston",
+        "result": "win",
+        "scheduled": 1572696000,
+        "timing_checked": true
+      },
+      {
+        "attendance": 45216,
+        "completed": true,
+        "day": 1574985600,
+        "final": 1575070425,
+        "halftime": [
+          1575064194,
+          1575065445
+        ],
+        "id": "401117912",
+        "kickoff": 1575058302,
+        "linescore": {
+          "away": "USF",
+          "ends": [
+            1575060754,
+            1575064194,
+            1575068139,
+            1575070425
+          ],
+          "periods": [
+            [
+              7,
+              0
+            ],
+            [
+              17,
+              0
+            ],
+            [
+              7,
+              7
+            ],
+            [
+              3,
+              0
+            ]
+          ]
+        },
+        "opponent": "South Florida",
+        "result": "win",
+        "scheduled": 1575057600,
+        "timing_checked": true
+      }
+    ],
+    "2020": [
+      {
+        "attendance": 8874,
+        "completed": true,
+        "day": 1601683200,
+        "final": 1601768865,
+        "halftime": [
+          1601760393,
+          1601761654
+        ],
+        "id": "401212531",
+        "kickoff": 1601753726,
+        "linescore": {
+          "away": "TLSA",
+          "ends": [
+            1601757275,
+            1601760393,
+            1601765612,
+            1601768865
+          ],
+          "periods": [
+            [
+              16,
+              2
+            ],
+            [
+              7,
+              10
+            ],
+            [
+              3,
+              13
+            ],
+            [
+              0,
+              9
+            ]
+          ]
+        },
+        "opponent": "Tulsa",
+        "result": "loss",
+        "scheduled": 1601753400,
+        "timing_checked": true
+      },
+      {
+        "attendance": 9148,
+        "completed": true,
+        "day": 1603497600,
+        "final": 1603561511,
+        "id": "401212524",
+        "kickoff": 1603548405,
+        "linescore": {
+          "away": "TULN",
+          "ends": [
+            1603551109,
+            1603554593,
+            1603558626,
+            1603561511
+          ],
+          "periods": [
+            [
+              10,
+              14
+            ],
+            [
+              27,
+              0
+            ],
+            [
+              14,
+              14
+            ],
+            [
+              0,
+              6
+            ]
+          ]
+        },
+        "opponent": "Tulane",
+        "result": "win",
+        "scheduled": 1603548000,
+        "timing_checked": true
+      },
+      {
+        "attendance": 8768,
+        "completed": true,
+        "day": 1605312000,
+        "final": 1605394404,
+        "halftime": [
+          1605387849,
+          1605389290
+        ],
+        "id": "401212518",
+        "kickoff": 1605382386,
+        "linescore": {
+          "away": "TEM",
+          "ends": [
+            1605385368,
+            1605387849,
+            1605389290,
+            1605394404
+          ],
+          "periods": [
+            [
+              21,
+              0
+            ],
+            [
+              0,
+              3
+            ],
+            [
+              17,
+              0
+            ],
+            [
+              0,
+              10
+            ]
+          ]
+        },
+        "opponent": "Temple",
+        "result": "win",
+        "scheduled": 1605382200,
+        "timing_checked": true
+      },
+      {
+        "attendance": 10668,
+        "completed": true,
+        "day": 1605916800,
+        "final": 1605986930,
+        "halftime": [
+          1605979516,
+          1605980778
+        ],
+        "id": "401212540",
+        "kickoff": 1605973135,
+        "linescore": {
+          "away": "CIN",
+          "ends": [
+            1605975837,
+            1605979516,
+            1605982922,
+            1605986930
+          ],
+          "periods": [
+            [
+              14,
+              3
+            ],
+            [
+              3,
+              16
+            ],
+            [
+              8,
+              3
+            ],
+            [
+              8,
+              14
+            ]
+          ]
+        },
+        "opponent": "Cincinnati",
+        "result": "loss",
+        "scheduled": 1605972600,
+        "timing_checked": true
+      }
+    ],
+    "2021": [
+      {
+        "attendance": null,
+        "completed": true,
+        "day": 1630540800,
+        "id": "401300995",
+        "linescore": {
+          "away": "BSU",
+          "ends": [
+            null,
+            null,
+            null,
+            null
+          ],
+          "periods": [
+            [
+              0,
+              14
+            ],
+            [
+              14,
+              10
+            ],
+            [
+              14,
+              0
+            ],
+            [
+              8,
+              7
+            ]
+          ]
+        },
+        "opponent": "Boise State",
+        "result": "win",
+        "scheduled": 1630609200,
+        "timing_checked": true
+      },
+      {
+        "attendance": 38443,
+        "completed": true,
+        "day": 1631318400,
+        "final": 1631398414,
+        "id": "401301001",
+        "kickoff": 1631388154,
+        "linescore": {
+          "away": "BCU",
+          "ends": [
+            1631390771,
+            1631391090,
+            1631395330,
+            1631398414
+          ],
+          "periods": [
+            [
+              14,
+              7
+            ],
+            [
+              21,
+              0
+            ],
+            [
+              21,
+              7
+            ],
+            [
+              7,
+              0
+            ]
+          ]
+        },
+        "opponent": "Bethune-Cookman",
+        "result": "win",
+        "scheduled": 1631385000,
+        "timing_checked": true
+      },
+      {
+        "attendance": 41649,
+        "completed": true,
+        "day": 1633737600,
+        "final": 1633814529,
+        "id": "401301019",
+        "kickoff": 1633802843,
+        "linescore": {
+          "away": "ECU",
+          "ends": [
+            null,
+            1633804760,
+            1633809013,
+            1633814529
+          ],
+          "periods": [
+            [
+              0,
+              0
+            ],
+            [
+              3,
+              3
+            ],
+            [
+              7,
+              10
+            ],
+            [
+              10,
+              3
+            ]
+          ]
+        },
+        "opponent": "East Carolina",
+        "result": "win",
+        "scheduled": 1633802400,
+        "timing_checked": true
+      },
+      {
+        "attendance": 39328,
+        "completed": true,
+        "day": 1634860800,
+        "final": 1634941180,
+        "halftime": [
+          1634934808,
+          1634936093
+        ],
+        "id": "401301026",
+        "kickoff": 1634929519,
+        "linescore": {
+          "away": "MEM",
+          "ends": [
+            1634931707,
+            1634934808,
+            1634938186,
+            1634941180
+          ],
+          "periods": [
+            [
+              14,
+              0
+            ],
+            [
+              0,
+              7
+            ],
+            [
+              7,
+              0
+            ],
+            [
+              3,
+              0
+            ]
+          ]
+        },
+        "opponent": "Memphis",
+        "result": "win",
+        "scheduled": 1634929200,
+        "timing_checked": true
+      },
+      {
+        "attendance": 41030,
+        "completed": true,
+        "day": 1636156800,
+        "final": 1636225869,
+        "halftime": [
+          1636219643,
+          1636221648
+        ],
+        "id": "401301036",
+        "kickoff": 1636214291,
+        "linescore": {
+          "away": "TULN",
+          "ends": [
+            1636216686,
+            1636219643,
+            1636223246,
+            1636225869
+          ],
+          "periods": [
+            [
+              7,
+              0
+            ],
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              10
+            ],
+            [
+              7,
+              0
+            ]
+          ]
+        },
+        "opponent": "Tulane",
+        "result": "win",
+        "scheduled": 1636214820,
+        "timing_checked": true
+      },
+      {
+        "attendance": 37454,
+        "completed": true,
+        "day": 1637366400,
+        "final": 1637436179,
+        "halftime": [
+          1637429812,
+          1637431040
+        ],
+        "id": "401286293",
+        "kickoff": 1637426048,
+        "linescore": {
+          "away": "CONN",
+          "ends": [
+            1637426796,
+            1637429812,
+            1637433387,
+            1637436179
+          ],
+          "periods": [
+            [
+              21,
+              0
+            ],
+            [
+              14,
+              14
+            ],
+            [
+              0,
+              0
+            ],
+            [
+              14,
+              3
+            ]
+          ]
+        },
+        "opponent": "UConn",
+        "result": "win",
+        "scheduled": 1637424000,
+        "timing_checked": true
+      },
+      {
+        "attendance": 41157,
+        "completed": true,
+        "day": 1637884800,
+        "final": 1637953591,
+        "id": "401301050",
+        "kickoff": 1637940926,
+        "linescore": {
+          "away": "USF",
+          "ends": [
+            1637943431,
+            1637946790,
+            1637950155,
+            1637953591
+          ],
+          "periods": [
+            [
+              7,
+              7
+            ],
+            [
+              7,
+              0
+            ],
+            [
+              0,
+              6
+            ],
+            [
+              3,
+              0
+            ]
+          ]
+        },
+        "opponent": "South Florida",
+        "result": "win",
+        "scheduled": 1637940600,
+        "timing_checked": true
+      }
+    ],
+    "2022": [
+      {
+        "attendance": 43810,
+        "completed": true,
+        "day": 1661990400,
+        "id": "401415610",
+        "linescore": {
+          "away": "SCST",
+          "ends": [
+            null,
+            null,
+            null,
+            null
+          ],
+          "periods": [
+            [
+              21,
+              0
+            ],
+            [
+              7,
+              3
+            ],
+            [
+              14,
+              7
+            ],
+            [
+              14,
+              0
+            ]
+          ]
+        },
+        "opponent": "South Carolina State",
+        "result": "win",
+        "scheduled": 1662058800,
+        "timing_checked": true
+      },
+      {
+        "attendance": 44412,
+        "completed": true,
+        "day": 1662681600,
+        "final": 1662765100,
+        "halftime": [
+          1662757899,
+          1662759185
+        ],
+        "id": "401415613",
+        "kickoff": 1662752195,
+        "linescore": {
+          "away": "LOU",
+          "ends": [
+            1662754360,
+            1662757899,
+            1662761531,
+            1662765100
+          ],
+          "periods": [
+            [
+              7,
+              7
+            ],
+            [
+              7,
+              0
+            ],
+            [
+              0,
+              10
+            ],
+            [
+              0,
+              3
+            ]
+          ]
+        },
+        "opponent": "Louisville",
+        "result": "loss",
+        "scheduled": 1662751800,
+        "timing_checked": true
+      },
+      {
+        "attendance": null,
+        "completed": true,
+        "day": 1663977600,
+        "final": 1664047352,
+        "halftime": [
+          1664040447,
+          1664042820
+        ],
+        "id": "401411122",
+        "kickoff": 1664035382,
+        "linescore": {
+          "away": "GT",
+          "ends": [
+            null,
+            1664040447,
+            1664044609,
+            1664047352
+          ],
+          "periods": [
+            [
+              3,
+              0
+            ],
+            [
+              10,
+              7
+            ],
+            [
+              3,
+              3
+            ],
+            [
+              11,
+              0
+            ]
+          ]
+        },
+        "opponent": "Georgia Tech",
+        "result": "win",
+        "scheduled": 1664035200,
+        "timing_checked": true
+      },
+      {
+        "attendance": 27495,
+        "completed": true,
+        "day": 1664928000,
+        "final": 1665009128,
+        "halftime": [
+          1665002263,
+          1665003698
+        ],
+        "id": "401415629",
+        "kickoff": 1664996545,
+        "linescore": {
+          "away": "SMU",
+          "ends": [
+            1664999080,
+            1665002263,
+            1665006044,
+            1665009128
+          ],
+          "periods": [
+            [
+              3,
+              7
+            ],
+            [
+              7,
+              6
+            ],
+            [
+              14,
+              0
+            ],
+            [
+              17,
+              6
+            ]
+          ]
+        },
+        "opponent": "SMU",
+        "result": "win",
+        "scheduled": 1664996400,
+        "timing_checked": true
+      },
+      {
+        "attendance": 41729,
+        "completed": true,
+        "day": 1665619200,
+        "final": 1665700119,
+        "halftime": [
+          1665693854,
+          1665696255
+        ],
+        "id": "401415634",
+        "kickoff": 1665687910,
+        "linescore": {
+          "away": "TEM",
+          "ends": [
+            1665690317,
+            1665693854,
+            1665697634,
+            1665700119
+          ],
+          "periods": [
+            [
+              14,
+              10
+            ],
+            [
+              21,
+              3
+            ],
+            [
+              21,
+              0
+            ],
+            [
+              14,
+              0
+            ]
+          ]
+        },
+        "opponent": "Temple",
+        "result": "win",
+        "scheduled": 1665687600,
+        "timing_checked": true
+      },
+      {
+        "attendance": 44313,
+        "completed": true,
+        "day": 1667001600,
+        "final": 1667070416,
+        "halftime": [
+          1667063106,
+          1667064313
+        ],
+        "id": "401415644",
+        "kickoff": 1667057734,
+        "linescore": {
+          "away": "CIN",
+          "ends": [
+            1667060105,
+            1667063106,
+            1667067063,
+            1667070416
+          ],
+          "periods": [
+            [
+              10,
+              0
+            ],
+            [
+              0,
+              6
+            ],
+            [
+              2,
+              7
+            ],
+            [
+              13,
+              8
+            ]
+          ]
+        },
+        "opponent": "Cincinnati",
+        "result": "win",
+        "scheduled": 1667057400,
+        "timing_checked": true
+      },
+      {
+        "attendance": 44813,
+        "completed": true,
+        "day": 1668816000,
+        "final": 1668866966,
+        "id": "401415661",
+        "kickoff": 1668855681,
+        "linescore": {
+          "away": "NAVY",
+          "ends": [
+            null,
+            1668860785,
+            1668864416,
+            1668866966
+          ],
+          "periods": [
+            [
+              0,
+              7
+            ],
+            [
+              6,
+              7
+            ],
+            [
+              8,
+              3
+            ],
+            [
+              0,
+              0
+            ]
+          ]
+        },
+        "opponent": "Navy",
+        "result": "loss",
+        "scheduled": 1668855600,
+        "timing_checked": true
+      }
+    ],
+    "2023": [
+      {
+        "attendance": 44088,
+        "completed": true,
+        "day": 1693440000,
+        "halftime": [
+          1693514593,
+          1693515825
+        ],
+        "id": "401525816",
+        "kickoff": 1693508861,
+        "linescore": {
+          "away": "KENT",
+          "ends": [
+            1693511233,
+            1693514593,
+            1693515825,
+            null
+          ],
+          "periods": [
+            [
+              14,
+              3
+            ],
+            [
+              14,
+              0
+            ],
+            [
+              14,
+              3
+            ],
+            [
+              14,
+              0
+            ]
+          ]
+        },
+        "opponent": "Kent State",
+        "result": "win",
+        "scheduled": 1693508400,
+        "timing_checked": true
+      },
+      {
+        "attendance": 44206,
+        "completed": true,
+        "day": 1694822400,
+        "final": 1694900802,
+        "halftime": [
+          1694894667,
+          1694895900
+        ],
+        "id": "401525843",
+        "kickoff": 1694888844,
+        "linescore": {
+          "away": "VILL",
+          "ends": [
+            1694891729,
+            1694894667,
+            1694897770,
+            1694900802
+          ],
+          "periods": [
+            [
+              17,
+              0
+            ],
+            [
+              17,
+              0
+            ],
+            [
+              7,
+              0
+            ],
+            [
+              7,
+              14
+            ]
+          ]
+        },
+        "opponent": "Villanova",
+        "result": "win",
+        "scheduled": 1694889000,
+        "timing_checked": true
+      },
+      {
+        "attendance": 44005,
+        "completed": true,
+        "day": 1696032000,
+        "final": 1696100562,
+        "halftime": [
+          1696093541,
+          1696094804
+        ],
+        "id": "401525856",
+        "kickoff": 1696088159,
+        "linescore": {
+          "away": "BAY",
+          "ends": [
+            1696090903,
+            1696093541,
+            1696097028,
+            1696100562
+          ],
+          "periods": [
+            [
+              21,
+              7
+            ],
+            [
+              7,
+              0
+            ],
+            [
+              7,
+              3
+            ],
+            [
+              0,
+              26
+            ]
+          ]
+        },
+        "opponent": "Baylor",
+        "result": "loss",
+        "scheduled": 1696087800,
+        "timing_checked": true
+      },
+      {
+        "attendance": 44136,
+        "completed": true,
+        "day": 1698451200,
+        "final": 1698506545,
+        "id": "401525878",
+        "kickoff": 1698493874,
+        "linescore": {
+          "away": "WVU",
+          "ends": [
+            1698496951,
+            1698499700,
+            1698503140,
+            1698506545
+          ],
+          "periods": [
+            [
+              7,
+              10
+            ],
+            [
+              7,
+              7
+            ],
+            [
+              7,
+              7
+            ],
+            [
+              7,
+              17
+            ]
+          ]
+        },
+        "opponent": "West Virginia",
+        "result": "loss",
+        "scheduled": 1698494400,
+        "timing_checked": true
+      },
+      {
+        "attendance": 44046,
+        "completed": true,
+        "day": 1699660800,
+        "final": 1699728515,
+        "id": "401525892",
+        "kickoff": 1699716953,
+        "linescore": {
+          "away": "OKST",
+          "ends": [
+            1699719169,
+            1699722129,
+            1699725971,
+            1699728515
+          ],
+          "periods": [
+            [
+              14,
+              0
+            ],
+            [
+              10,
+              0
+            ],
+            [
+              14,
+              3
+            ],
+            [
+              7,
+              0
+            ]
+          ]
+        },
+        "opponent": "Oklahoma State",
+        "result": "win",
+        "scheduled": 1699716600,
+        "timing_checked": true
+      },
+      {
+        "attendance": 43610,
+        "completed": true,
+        "day": 1700870400,
+        "id": "401525906",
+        "kickoff": 1700913823,
+        "linescore": {
+          "away": "HOU",
+          "ends": [
+            1700916253,
+            null,
+            1700922375,
+            null
+          ],
+          "periods": [
+            [
+              6,
+              10
+            ],
+            [
+              7,
+              0
+            ],
+            [
+              14,
+              0
+            ],
+            [
+              0,
+              3
+            ]
+          ]
+        },
+        "opponent": "Houston",
+        "result": "win",
+        "scheduled": 1700913600,
+        "timing_checked": true
+      }
+    ],
+    "2024": [
+      {
+        "attendance": 44206,
+        "completed": true,
+        "day": 1724889600,
+        "final": 1724970370,
+        "halftime": [
+          1724964157,
+          1724965418
+        ],
+        "id": "401628582",
+        "kickoff": 1724958558,
+        "linescore": {
+          "away": "UNH",
+          "ends": [
+            1724960493,
+            1724964157,
+            1724965418,
+            1724970370
+          ],
+          "periods": [
+            [
+              6,
+              0
+            ],
+            [
+              23,
+              3
+            ],
+            [
+              28,
+              0
+            ],
+            [
+              0,
+              0
+            ]
+          ]
+        },
+        "opponent": "New Hampshire",
+        "result": "win",
+        "scheduled": 1724958000,
+        "timing_checked": true
+      },
+      {
+        "attendance": 43807,
+        "completed": true,
+        "day": 1725667200,
+        "final": 1725746657,
+        "id": "401636617",
+        "kickoff": 1725736455,
+        "linescore": {
+          "away": "SHSU",
+          "ends": [
+            1725738057,
+            1725740511,
+            1725744591,
+            1725746657
+          ],
+          "periods": [
+            [
+              14,
+              0
+            ],
+            [
+              10,
+              7
+            ],
+            [
+              14,
+              0
+            ],
+            [
+              7,
+              7
+            ]
+          ]
+        },
+        "opponent": "Sam Houston",
+        "result": "win",
+        "scheduled": 1725735720,
+        "timing_checked": true
+      },
+      {
+        "attendance": 45702,
+        "completed": true,
+        "day": 1727481600,
+        "id": "401636885",
+        "linescore": {
+          "away": "COLO",
+          "ends": [
+            1727542927,
+            1727546077,
+            1727550009,
+            1727552626
+          ],
+          "periods": [
+            [
+              7,
+              14
+            ],
+            [
+              7,
+              13
+            ],
+            [
+              7,
+              14
+            ],
+            [
+              0,
+              7
+            ]
+          ]
+        },
+        "opponent": "Colorado",
+        "result": "loss",
+        "scheduled": 1727540400,
+        "timing_checked": true
+      },
+      {
+        "attendance": 42611,
+        "completed": true,
+        "day": 1728691200,
+        "final": 1728759250,
+        "halftime": [
+          1728752775,
+          1728754067
+        ],
+        "id": "401636895",
+        "kickoff": 1728747280,
+        "linescore": {
+          "away": "CIN",
+          "ends": [
+            1728749716,
+            1728752775,
+            1728756166,
+            1728759250
+          ],
+          "periods": [
+            [
+              0,
+              3
+            ],
+            [
+              3,
+              7
+            ],
+            [
+              7,
+              3
+            ],
+            [
+              3,
+              6
+            ]
+          ]
+        },
+        "opponent": "Cincinnati",
+        "result": "loss",
+        "scheduled": 1728747000,
+        "timing_checked": true
+      },
+      {
+        "attendance": 42144,
+        "completed": true,
+        "day": 1729900800,
+        "final": 1729969668,
+        "halftime": [
+          1729962660,
+          1729963982
+        ],
+        "id": "401636911",
+        "kickoff": 1729956757,
+        "linescore": {
+          "away": "BYU",
+          "ends": [
+            null,
+            1729962660,
+            1729966378,
+            1729969668
+          ],
+          "periods": [
+            [
+              0,
+              7
+            ],
+            [
+              10,
+              17
+            ],
+            [
+              0,
+              10
+            ],
+            [
+              14,
+              3
+            ]
+          ]
+        },
+        "opponent": "BYU",
+        "result": "loss",
+        "scheduled": 1729956600,
+        "timing_checked": true
+      },
+      {
+        "attendance": 42110,
+        "completed": true,
+        "day": 1730505600,
+        "final": 1730572580,
+        "halftime": [
+          1730566604,
+          1730568072
+        ],
+        "id": "401636916",
+        "kickoff": 1730561708,
+        "linescore": {
+          "away": "ARIZ",
+          "ends": [
+            1730564079,
+            1730566604,
+            1730570487,
+            1730572580
+          ],
+          "periods": [
+            [
+              14,
+              0
+            ],
+            [
+              21,
+              6
+            ],
+            [
+              14,
+              6
+            ],
+            [
+              7,
+              0
+            ]
+          ]
+        },
+        "opponent": "Arizona",
+        "result": "win",
+        "scheduled": 1730561400,
+        "timing_checked": true
+      },
+      {
+        "attendance": 40747,
+        "completed": true,
+        "day": 1732838400,
+        "final": 1732923336,
+        "halftime": [
+          1732916747,
+          1732918081
+        ],
+        "id": "401636939",
+        "kickoff": 1732911149,
+        "linescore": {
+          "away": "UTAH",
+          "ends": [
+            1732913630,
+            1732916747,
+            1732920135,
+            1732923336
+          ],
+          "periods": [
+            [
+              0,
+              3
+            ],
+            [
+              7,
+              10
+            ],
+            [
+              0,
+              0
+            ],
+            [
+              7,
+              15
+            ]
+          ]
+        },
+        "opponent": "Utah",
+        "result": "loss",
+        "scheduled": 1732910400,
+        "timing_checked": true
+      }
+    ],
+    "2025": [
+      {
+        "attendance": 43043,
+        "completed": true,
+        "day": 1756339200,
+        "id": "401756848",
+        "linescore": {
+          "away": "JVST",
+          "ends": [
+            1756410124,
+            1756420085,
+            1756423210,
+            null
+          ],
+          "periods": [
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              0
+            ],
+            [
+              3,
+              3
+            ],
+            [
+              14,
+              7
+            ]
+          ]
+        },
+        "opponent": "Jacksonville State",
+        "result": "win",
+        "scheduled": 1756407600,
+        "timing_checked": true
+      },
+      {
+        "attendance": 44009,
+        "completed": true,
+        "day": 1757116800,
+        "final": 1757200927,
+        "halftime": [
+          1757195168,
+          1757196444
+        ],
+        "id": "401756886",
+        "kickoff": 1757190539,
+        "linescore": {
+          "away": "NCAT",
+          "ends": [
+            1757192211,
+            1757195168,
+            1757198576,
+            1757200927
+          ],
+          "periods": [
+            [
+              28,
+              0
+            ],
+            [
+              12,
+              0
+            ],
+            [
+              14,
+              0
+            ],
+            [
+              14,
+              7
+            ]
+          ]
+        },
+        "opponent": "North Carolina A&T",
+        "result": "win",
+        "scheduled": 1757185200,
+        "timing_checked": true
+      },
+      {
+        "attendance": 44206,
+        "completed": true,
+        "day": 1758326400,
+        "final": 1758395402,
+        "halftime": [
+          1758388771,
+          1758390013
+        ],
+        "id": "401754640",
+        "kickoff": 1758383182,
+        "linescore": {
+          "away": "UNC",
+          "ends": [
+            1758385221,
+            1758388771,
+            1758392723,
+            1758395402
+          ],
+          "periods": [
+            [
+              10,
+              0
+            ],
+            [
+              10,
+              3
+            ],
+            [
+              7,
+              6
+            ],
+            [
+              7,
+              0
+            ]
+          ]
+        },
+        "opponent": "North Carolina",
+        "result": "win",
+        "scheduled": 1758382200,
+        "timing_checked": true
+      },
+      {
+        "attendance": 43229,
+        "completed": true,
+        "day": 1759536000,
+        "final": 1759618882,
+        "id": "401756915",
+        "kickoff": 1759607118,
+        "linescore": {
+          "away": "KU",
+          "ends": [
+            null,
+            1759611924,
+            1759615818,
+            1759618882
+          ],
+          "periods": [
+            [
+              7,
+              0
+            ],
+            [
+              13,
+              14
+            ],
+            [
+              0,
+              13
+            ],
+            [
+              0,
+              0
+            ]
+          ]
+        },
+        "opponent": "Kansas",
+        "result": "loss",
+        "scheduled": 1759606200,
+        "timing_checked": true
+      },
+      {
+        "attendance": 43445,
+        "completed": true,
+        "day": 1760745600,
+        "final": 1760805187,
+        "halftime": [
+          1760797914,
+          1760799203
+        ],
+        "id": "401756928",
+        "kickoff": 1760792546,
+        "linescore": {
+          "away": "WVU",
+          "ends": [
+            1760792562,
+            1760797914,
+            1760801771,
+            1760805187
+          ],
+          "periods": [
+            [
+              14,
+              0
+            ],
+            [
+              0,
+              7
+            ],
+            [
+              21,
+              0
+            ],
+            [
+              10,
+              6
+            ]
+          ]
+        },
+        "opponent": "West Virginia",
+        "result": "win",
+        "scheduled": 1760792400,
+        "timing_checked": true
+      },
+      {
+        "attendance": 44206,
+        "completed": true,
+        "day": 1762473600,
+        "final": 1762559338,
+        "halftime": [
+          1762552951,
+          1762554255
+        ],
+        "id": "401756946",
+        "kickoff": 1762546397,
+        "linescore": {
+          "away": "HOU",
+          "ends": [
+            1762548798,
+            1762552951,
+            1762556684,
+            1762559338
+          ],
+          "periods": [
+            [
+              3,
+              0
+            ],
+            [
+              21,
+              17
+            ],
+            [
+              3,
+              7
+            ],
+            [
+              0,
+              6
+            ]
+          ]
+        },
+        "opponent": "Houston",
+        "result": "loss",
+        "scheduled": 1762546500,
+        "timing_checked": true
+      },
+      {
+        "attendance": 41723,
+        "completed": true,
+        "day": 1763769600,
+        "final": 1763838418,
+        "halftime": [
+          1763832066,
+          1763833313
+        ],
+        "id": "401756959",
+        "kickoff": 1763827224,
+        "linescore": {
+          "away": "OKST",
+          "ends": [
+            1763829237,
+            1763832066,
+            1763835612,
+            1763838418
+          ],
+          "periods": [
+            [
+              0,
+              7
+            ],
+            [
+              0,
+              7
+            ],
+            [
+              7,
+              0
+            ],
+            [
+              10,
+              0
+            ]
+          ]
+        },
+        "opponent": "Oklahoma State",
+        "result": "win",
+        "scheduled": 1763827200,
+        "timing_checked": true
+      }
+    ],
+    "2026": [
+      {
+        "attendance": 43127,
+        "completed": true,
+        "day": 1788393600,
+        "final": 1788474465,
+        "halftime": [
+          1788468237,
+          1788469569
+        ],
+        "id": "401856767",
+        "kickoff": 1788462070,
+        "linescore": {
+          "away": "BCU",
+          "ends": [
+            1788464739,
+            1788468237,
+            1788472226,
+            1788474465
+          ],
+          "periods": [
+            [
+              21,
+              0
+            ],
+            [
+              17,
+              0
+            ],
+            [
+              28,
+              0
+            ],
+            [
+              7,
+              6
+            ]
+          ]
+        },
+        "opponent": "Bethune-Cookman",
+        "result": "win",
+        "scheduled": 1788462000,
+        "timing_checked": true
+      },
+      {
+        "attendance": 44620,
+        "completed": true,
+        "day": 1789776000,
+        "final": 1789857116,
+        "halftime": [
+          1789849976,
+          1789851225
+        ],
+        "id": "401856800",
+        "kickoff": 1789844468,
+        "linescore": {
+          "away": "GAST",
+          "ends": [
+            1789846946,
+            1789849976,
+            1789853548,
+            1789857116
+          ],
+          "periods": [
+            [
+              17,
+              7
+            ],
+            [
+              3,
+              17
+            ],
+            [
+              14,
+              3
+            ],
+            [
+              10,
+              3
+            ]
+          ]
+        },
+        "opponent": "Georgia State",
+        "result": "win",
+        "scheduled": 1789844400,
+        "timing_checked": true
+      },
+      {
+        "attendance": 43212,
+        "completed": true,
+        "day": 1790380800,
+        "final": 1790448583,
+        "halftime": [
+          1790442209,
+          1790443441
+        ],
+        "id": "401856815",
+        "kickoff": 1790436793,
+        "linescore": {
+          "away": "TCU",
+          "ends": [
+            1790439280,
+            1790442209,
+            1790445429,
+            1790448583
+          ],
+          "periods": [
+            [
+              7,
+              7
+            ],
+            [
+              7,
+              3
+            ],
+            [
+              0,
+              3
+            ],
+            [
+              7,
+              0
+            ]
+          ]
+        },
+        "opponent": "TCU",
+        "result": "win",
+        "scheduled": 1790436600,
+        "timing_checked": true
+      },
+      {
+        "attendance": 45112,
+        "completed": true,
+        "day": 1792800000,
+        "final": 1792870884,
+        "halftime": [
+          1792862269,
+          1792863508
+        ],
+        "id": "401856835",
+        "kickoff": 1792856023,
+        "linescore": {
+          "away": "BYU",
+          "ends": [
+            1792858219,
+            1792862269,
+            1792865643,
+            1792869345,
+            1792869972,
+            1792870884
+          ],
+          "periods": [
+            [
+              0,
+              7
+            ],
+            [
+              17,
+              7
+            ],
+            [
+              7,
+              7
+            ],
+            [
+              0,
+              3
+            ],
+            [
+              7,
+              7
+            ],
+            [
+              8,
+              0
+            ]
+          ]
+        },
+        "opponent": "BYU",
+        "result": "win",
+        "scheduled": 1792855800,
+        "timing_checked": true
+      },
+      {
+        "attendance": 45906,
+        "completed": true,
+        "day": 1793318400,
+        "final": 1793401486,
+        "halftime": [
+          1793394743,
+          1793395998
+        ],
+        "id": "401856844",
+        "kickoff": 1793388813,
+        "linescore": {
+          "away": "BAY",
+          "ends": [
+            1793391346,
+            1793394743,
+            1793398919,
+            1793401486
+          ],
+          "periods": [
+            [
+              0,
+              7
+            ],
+            [
+              6,
+              13
+            ],
+            [
+              3,
+              14
+            ],
+            [
+              0,
+              7
+            ]
+          ]
+        },
+        "opponent": "Baylor",
+        "result": "loss",
+        "scheduled": 1793388600,
+        "timing_checked": true
+      },
+      {
+        "attendance": 44114,
+        "completed": true,
+        "day": 1794614400,
+        "final": 1794689727,
+        "halftime": [
+          1794683424,
+          1794684669
+        ],
+        "id": "401856857",
+        "kickoff": 1794677611,
+        "linescore": {
+          "away": "ASU",
+          "ends": [
+            1794679605,
+            1794683424,
+            1794686966,
+            1794689727
+          ],
+          "periods": [
+            [
+              0,
+              0
+            ],
+            [
+              7,
+              16
+            ],
+            [
+              0,
+              0
+            ],
+            [
+              6,
+              10
+            ]
+          ]
+        },
+        "opponent": "Arizona State",
+        "result": "loss",
+        "scheduled": 1794677400,
+        "timing_checked": true
+      },
+      {
+        "attendance": 34043,
+        "completed": true,
+        "day": 1795132800,
+        "final": 1795210134,
+        "halftime": [
+          1795203423,
+          1795204697
+        ],
+        "id": "401856869",
+        "kickoff": 1795197773,
+        "linescore": {
+          "away": "ISU",
+          "ends": [
+            1795200188,
+            1795203423,
+            1795207343,
+            1795210134
+          ],
+          "periods": [
+            [
+              3,
+              3
+            ],
+            [
+              21,
+              7
+            ],
+            [
+              7,
+              7
+            ],
+            [
+              17,
+              0
+            ]
+          ]
+        },
+        "opponent": "Iowa State",
+        "result": "win",
+        "scheduled": 1795197600,
+        "timing_checked": true
+      }
+    ]
+  },
+  "source": "ESPN",
+  "timezone": "America/New_York"
+}
