@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#000000">
+  <title>UCF Parking Replay</title>
+  <script>
+    window.__errlog = [];
+    addEventListener('error', e => window.__errlog.push(e.message || e.target.src || 'Resource error'), true);
+    addEventListener('unhandledrejection', e => window.__errlog.push(String(e.reason)));
+    const reportConsoleError = console.error;
+    console.error = (...args) => { window.__errlog.push(args.map(String).join(' ')); reportConsoleError(...args); };
+  </script>
+  <link rel="stylesheet" href="style.css?v=14">
+  <script defer src="vendor/three.min.js?v=1"></script>
+  <script defer src="campus-detail.js?v=2"></script>
+  <script defer src="downtown-detail.js?v=1"></script>
+  <script defer src="campus.js?v=9"></script>
+  <script defer src="replay.js?v=4"></script>
+  <script defer src="traffic.js?v=13"></script>
+  <script defer src="map-layout.js?v=5"></script>
+  <script defer src="landscape.js?v=5"></script>
+  <script defer src="surface-lots.js?v=2"></script>
+  <script defer src="parked.js?v=3"></script>
+  <script defer src="stadium.js?v=8"></script>
+  <script defer src="greek-walk.js?v=1"></script>
+  <script defer src="greek.js?v=3"></script>
+  <script defer src="highway.js?v=8"></script>
+  <script defer src="wesh.js?v=3"></script>
+  <script defer src="highway-scene.js?v=7"></script>
+  <script defer src="eola.js?v=2"></script>
+  <script defer src="eola-scene.js?v=3"></script>
+  <script defer src="scene.js?v=41"></script>
+  <script defer src="app.js?v=30"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="identity"><span class="mark" aria-hidden="true">P</span><div><p class="eyebrow">UNIVERSITY OF CENTRAL FLORIDA</p><h1>Parking Replay</h1></div></div>
+    <nav class="campuses" aria-label="Campus">
+      <button type="button" data-campus="main" aria-pressed="true">Main campus</button>
+      <button type="button" data-campus="downtown" aria-pressed="false" aria-describedby="downtown-start-note" disabled>Downtown</button>
+    </nav>
+    <div class="archive"><span class="eyebrow">HISTORICAL ARCHIVE</span><span id="archive-range">Reading SQLite export…</span></div>
+  </header>
+  <main class="workspace">
+    <section class="map" aria-label="Interactive garage map">
+      <canvas id="map" aria-label="Angled pixel-art map of UCF with animated garage traffic"></canvas>
+      <div id="labels" class="labels"></div>
+      <div class="map-title">
+        <p id="campus-index" class="eyebrow">CAMPUS 01 / 02</p><h2 id="campus-title">Main campus</h2>
+        <div id="downtown-history" class="downtown-history" hidden>
+          <p id="downtown-start-note"></p><button type="button" id="jump-downtown">Jump to first Downtown reading</button>
+        </div>
+      </div>
+      <div class="camera" aria-label="Camera controls">
+        <button type="button" id="rotate-left" title="Rotate left" aria-label="Rotate left">↶</button>
+        <button type="button" id="rotate-right" title="Rotate right" aria-label="Rotate right">↷</button>
+        <button type="button" id="zoom-in" title="Zoom in" aria-label="Zoom in">+</button>
+        <button type="button" id="zoom-out" title="Zoom out" aria-label="Zoom out">−</button>
+        <button type="button" id="reset" title="Reset camera" aria-label="Reset camera">⌂</button>
+        <button type="button" id="focus-mall" title="Focus Memory Mall" aria-label="Focus Memory Mall">Mall</button>
+        <button type="button" id="focus-greek" class="camera-district" title="Focus Greek Row" aria-label="Focus Greek Row">Greek</button>
+        <button type="button" id="focus-lots" class="camera-district" title="Cycle through animated surface lots" aria-label="Focus next surface lot" hidden>Lots</button>
+        <button type="button" id="focus-highway" class="camera-district" title="Focus SR 408 and the I-4 interchange" aria-label="Focus SR 408" hidden>408</button>
+        <button type="button" id="focus-eola" class="camera-district" title="Focus Lake Eola Park" aria-label="Focus Lake Eola" hidden>Eola</button>
+      </div>
+      <p id="map-hint" class="map-hint">Drag to orbit · Shift-drag to pan · Scroll to zoom</p>
+      <div class="map-credit"><a id="campus-source" href="https://map.ucf.edu/" target="_blank" rel="noopener noreferrer">UCF campus map</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a></div>
+      <div id="load-message" class="load-message" role="status">Loading parking archive…</div>
+    </section>
+    <aside class="inspector" aria-label="Garage readings">
+      <div class="aside-head"><div class="eyebrow">GARAGE READINGS</div><span id="reporting">—</span></div>
+      <div class="movement"><div><span class="in-color">↘</span><strong id="in">—</strong><small>INFERRED IN</small></div><div><span class="out-color">↗</span><strong id="out">—</strong><small>INFERRED OUT</small></div></div>
+      <div id="game-note" class="game-note" hidden>
+        <span id="game-detail"></span>
+        <table id="game-score" class="game-score" hidden></table>
+        <div class="game-actions"><a id="game-source" target="_blank" rel="noopener noreferrer">Game record ↗</a><button type="button" id="focus-scoreboard">View scoreboard</button></div>
+      </div>
+      <div class="list-head"><span>GARAGE</span><span>OCCUPIED</span></div>
+      <div id="garages" class="garages"></div>
+      <p class="occupancy-key"><span><i></i> Empty</span><span><i></i> Full</span></p>
+      <section class="details" id="details">
+        <p id="detail-info">Select a garage to zoom in and open its map and photo references.</p>
+        <div id="references" hidden><a id="google-map" target="_blank" rel="noopener noreferrer">Google Maps ↗</a><a id="google-images" target="_blank" rel="noopener noreferrer">Google Images ↗</a><a id="garage-source" target="_blank" rel="noopener noreferrer">UCF reference ↗</a></div>
+      </section>
+      <div id="highway-note" class="game-note" hidden><span id="highway-detail"></span> <button type="button" id="focus-incident" hidden>View crash</button></div>
+      <div id="greek-note" class="game-note" hidden><span id="greek-detail"></span> <button type="button" id="focus-walk" hidden>Follow fans</button></div>
+      <p class="traffic-note">Vehicle and swan boat routes, waiting lines, traffic incidents, Chopper 2 flights, and Greek Row parties are simulated, not recorded.</p>
+      <details class="method"><summary>About the replay</summary><p>The archive records available spaces, not individual cars. Moving cars illustrate sampled changes in occupied spaces, not actual vehicle counts, routes, or simultaneous arrivals and departures. Times are shown as recorded; the archive does not specify a timezone.</p><p>Football uses historical home games and aligns Orlando local time to the recorded clock. Where available, timestamps from the game feed mark kickoff, halftime, and the finish. Missing timing is estimated; plays, fan movement, tailgates, and fireworks are illustrated. Parking readings are unchanged.</p></details>
+    </aside>
+  </main>
+  <footer class="transport" aria-label="Replay controls">
+    <div class="playbar">
+      <div class="buttons">
+        <button type="button" id="prev" aria-label="Previous reading" title="Previous reading">|◀</button>
+        <button type="button" id="play" aria-label="Play" title="Play or pause (Space)">▶</button>
+        <button type="button" id="next" aria-label="Next reading" title="Next reading">▶|</button>
+      </div>
+      <div class="now"><div class="clock-line"><time id="clock">—</time><span id="daylight" class="daylight" hidden></span></div><span id="status-line" class="status-line" role="status">15 MIN / FRAME</span></div>
+      <label class="speed">SPEED <select id="speed" aria-label="Playback speed"><option value="0.25">0.25x</option><option value="0.5">0.5x</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option><option value="16">16×</option><option value="32">32×</option></select></label>
+      <label class="game-picker" hidden><span>UCF FOOTBALL</span> <select id="games" aria-label="Jump to a home football game" disabled><option value="">Home games</option></select></label>
+      <label class="date"><span>JUMP TO</span> <input type="date" id="date" aria-label="Jump to calendar date"></label>
+    </div>
+    <div class="timelines">
+      <div class="timeline">
+        <div class="timeline-head"><span id="archive-title" class="eyebrow">MAIN CAMPUS · ARCHIVE COVERAGE</span><div class="legend"><i></i> Readings <i></i> Missing <span id="game-legend" hidden>Home game</span></div></div>
+        <div id="archive-game-rail" class="game-rail" aria-hidden="true"></div>
+        <div class="track"><canvas id="coverage" aria-hidden="true"></canvas><input type="range" id="scrub" min="0" max="1" value="0" aria-labelledby="archive-title"></div>
+        <div id="ticks" class="ticks" aria-hidden="true"></div>
+      </div>
+      <div class="timeline">
+        <div class="timeline-head"><label id="day-title" class="eyebrow" for="day-scrub">MAIN CAMPUS · 24H ACTIVITY</label><span id="day-count" class="legend" title="Brighter gold means more inferred vehicle movement; gray means no reading for the garage or campus shown.">—</span></div>
+        <div id="day-game-rail" class="game-rail" aria-hidden="true"></div>
+        <div class="track day-track"><canvas id="day-coverage" width="96" height="1" aria-hidden="true"></canvas><input type="range" id="day-scrub" min="0" max="95" value="0" aria-describedby="day-count day-game-caption" disabled></div>
+        <div class="ticks day-ticks" aria-hidden="true"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>
+        <p id="day-game-caption" class="game-caption" hidden></p>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>
