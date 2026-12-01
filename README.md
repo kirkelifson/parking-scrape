@@ -86,7 +86,7 @@ as each period ends, not after every play.
 Quarter boundaries are estimated and marked when ESPN's wall clock is missing
 or unreliable; the points themselves are not estimated.
 
-The local `visualization/football-games.json` cache joins [ESPN's schedule
+The replay joins [ESPN's schedule
 and attendance feed](https://site.api.espn.com/apis/site/v2/sports/football/college-football/teams/2116/schedule?season=2025)
 with [timed play records](https://site.api.espn.com/apis/site/v2/sports/football/college-football/summary?event=401754640).
 The join assumes SQLite's naive clock represents Orlando local time. Source
@@ -100,13 +100,20 @@ UCF home win with a timed finish. They are not a record of real fireworks.
 After those wins, illustrated fans also walk from the tailgate to Greek Park.
 Use **Follow fans** to watch them wait at crosswalks and head to the victory party.
 
-The cached JSON is the persistent archive; keep it when reinstalling or moving
-the replay. The incremental sync keeps completed records even if ESPN drops
-them from the schedule. Already-checked game summaries are not downloaded
-again. Run `python3 visualization/sync_football.py` (Python 3.9+) to refresh
-manually and backfill missing seasons. Use `--backfill-scores` for missing
-quarter scores, `--backfill-results` for missing outcomes, or `--full` for
-an explicit rebuild.
+`football.sqlite` is the persistent archive, separate from `parking.sqlite`.
+The sync adds new home games and updates existing games by ESPN event ID.
+It keeps completed records even if ESPN drops them from the schedule. The
+browser reads generated `visualization/data/football-games.json`; it never
+opens the database. If that export is missing, the local replay uses the
+bundled `visualization/football-games.json`.
+
+Run `python3 visualization/sync_football.py` (Python 3.9+) to refresh manually
+and backfill missing seasons. Use `--seed-only` to initialize the database or
+regenerate the browser export without contacting ESPN. Use `--backfill-scores`
+for missing quarter scores, `--backfill-results` for missing outcomes, or
+`--full` to refresh historical seasons too.
+If you pass a custom `--output`, the sync keeps its SQLite archive beside
+that JSON file unless you set `--db` explicitly.
 
 ### Deploy the replay with Docker Compose
 
@@ -127,13 +134,24 @@ proxy on the server in front of `127.0.0.1:8143`; don't expose Python's local
 development server. Refresh the archive export separately as new parking
 readings arrive. The stack does not run the Ruby scraper.
 
-The football worker runs on startup and every 24 hours. It refreshes the
-active season July–December, completes that same season in January, and
-makes no ESPN requests February–June. The web container serves the saved
-history even while an update is in progress or ESPN is unavailable. Back up
-the `football-cache` volume when migrating hosts; don't remove it with
+The football worker refreshes the current year's schedule at startup and
+every 24 hours, including the offseason. In January it also checks the prior
+season for late results. On upgrade, it imports the existing JSON from the
+`football-cache` volume into `/state/football.sqlite` before syncing. A fresh
+volume starts from the bundled history. The worker commits database updates
+before replacing the public JSON, so the web container can keep serving the
+last good export if ESPN is unavailable. Reload the page to see updates.
+
+Use SQLite's `.backup` command for a live database backup. If you copy
+`football.sqlite` or the entire `football-cache` volume directly, stop the
+worker and any manual refresh first. Do not delete the volume with
 `docker compose down -v` unless you want to reset to the bundled history.
-The browser reads the refreshed cache on reload.
+To refresh the running deployment without waiting for the next daily check:
+
+```bash
+docker compose exec football python sync_football.py --automatic \
+  --db /state/football.sqlite --seed football-games.seed.json --output /state/football-games.json
+```
 
 ## Continuous integration
 

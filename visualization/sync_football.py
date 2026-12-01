@@ -1,21 +1,26 @@
 #!/usr/bin/env python3
-"""Refresh the replay's local UCF home-game schedule from ESPN (no API key)."""
+"""Refresh the SQLite UCF home-game archive from ESPN and publish replay JSON."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 import json
 from pathlib import Path
 import sys
-from tempfile import NamedTemporaryFile
 from typing import Optional, Union
 from urllib.request import Request, urlopen
 from zoneinfo import ZoneInfo
+
+from football_store import load_seasons, publish, read_legacy, save_seasons, transaction
 
 ROOT = 'https://site.api.espn.com/apis/site/v2/sports/football/college-football/'
 VENUES = {'acrisure bounce house', 'bounce house', 'fbc mortgage stadium',
           'spectrum stadium', 'bright house networks stadium', 'ucf stadium'}
 ORLANDO = ZoneInfo('America/New_York')
 DAY = 86400
+HERE = Path(__file__).resolve().parent
+DEFAULT_SEED = HERE / 'football-games.json'
+DEFAULT_OUTPUT = HERE / 'data' / 'football-games.json'
+DEFAULT_DATABASE = HERE.parent / 'football.sqlite'
 
 
 def local_stamp(iso):
@@ -142,53 +147,30 @@ def fetch(path):
         return json.load(response)
 
 
-def write_cache(destination, archive):
-    text = json.dumps(archive, indent=2, sort_keys=True) + '\n'
-    if destination.exists() and destination.read_text() == text:
-        return
-    with NamedTemporaryFile(mode='w', encoding='utf-8', dir=destination.parent,
-                            prefix='.football-games-', delete=False) as stream:
-        temp = Path(stream.name)
-        try:
-            stream.write(text)
-            stream.close()
-            temp.chmod(0o644)
-            temp.replace(destination)
-        finally:
-            temp.unlink(missing_ok=True)
+def seed_archive(destination, seed, *, database=None):
+    database = database or destination.with_suffix('.sqlite')
+    bundled = read_legacy(seed)
+    scores = {g['id']: g['linescore'] for games in bundled.values() for g in games if g.get('linescore')}
+    with transaction(database) as conn:
+        years = load_seasons(conn) or read_legacy(destination) or bundled
+        for games in years.values():
+            for game in games:
+                if game['completed'] and not game.get('linescore') and game['id'] in scores:
+                    game['linescore'] = scores[game['id']]
+        save_seasons(conn, years)
+    publish(database, destination, str(ORLANDO))
 
 
-def seed_scores(destination, seed):
-    bundled = json.loads(seed.read_text())
-    if not destination.exists():
-        write_cache(destination, bundled)
-        return
-    saved = json.loads(destination.read_text())
-    scores = {g['id']: g['linescore'] for games in bundled['seasons'].values() for g in games if g.get('linescore')}
-    changed = False
-    for games in saved['seasons'].values():
-        for game in games:
-            if game['completed'] and not game.get('linescore') and game['id'] in scores:
-                game['linescore'] = scores[game['id']]
-                changed = True
-    if changed:
-        write_cache(destination, saved)
-
-
-def sync(destination, first, last, full=False, *, automatic=False, results_only=False, scores_only=False, today=None):
-    today = today or datetime.now(ORLANDO).date()
-    active = today.year - (today.month == 1)
-    if automatic and not (today.month == 1 or today.month >= 7):
-        return False
-
-    saved = json.loads(destination.read_text()) if destination.exists() else {}
-    years = saved.get('seasons', {})
+def refresh_seasons(years, first, last, *, full, automatic, results_only, scores_only, today):
+    active = {today.year}
+    if today.month == 1:
+        active.add(today.year - 1)
     if scores_only:
         refresh = []
     elif results_only:
         refresh = [y for y in range(first, last+1) if any(g['completed'] and not g.get('result') for g in years.get(str(y), []))]
     else:
-        refresh = [y for y in range(first, last + 1) if full or y == active or (not automatic and str(y) not in years)]
+        refresh = [y for y in range(first, last + 1) if full or y in active or (not automatic and str(y) not in years)]
 
     def season(year):
         payload = fetch(f'teams/2116/schedule?season={year}')
@@ -255,18 +237,23 @@ def sync(destination, first, last, full=False, *, automatic=False, results_only=
             # Don't erase recorded finals if the upstream schedule temporarily drops them.
             games.extend(game for game in old.values() if game['completed'] and game['id'] not in received)
             years[str(year)] = sorted(games, key=lambda g: (g['day'], g['scheduled'] or 0, g['id']))
-    if not years:
-        raise RuntimeError('No schedules retrieved; cache left unchanged. ' + '; '.join(errors))
+    return errors
+
+
+def sync(destination, first, last, full=False, *, database=None, automatic=False,
+         results_only=False, scores_only=False, today=None):
+    database = database or destination.with_suffix('.sqlite')
+    today = today or datetime.now(ORLANDO).date()
+    with transaction(database) as conn:
+        years = load_seasons(conn) or read_legacy(destination)
+        errors = refresh_seasons(years, first, last, full=full, automatic=automatic,
+                                 results_only=results_only, scores_only=scores_only, today=today)
+        if not years:
+            raise RuntimeError('No schedules retrieved; archive left unchanged. ' + '; '.join(errors))
+        finalize_timing(years)
+        save_seasons(conn, years)
+    publish(database, destination, str(ORLANDO))
     games = [g for season in years.values() for g in season]
-    for game in games:
-        line = game.get('linescore')
-        # Some legacy feeds timestamp the opening quarter several hours after
-        # scheduled kickoff without a valid first-play anchor. Keep the points,
-        # but do not publish that feed's implausible wall clocks as observations.
-        if line and not game.get('kickoff') and game['scheduled'] and line['ends'][0]:
-            if line['ends'][0]-game['scheduled'] > 2.5*3600:
-                line['ends'] = [None] * len(line['periods'])
-    write_cache(destination, {'source': 'ESPN', 'timezone': str(ORLANDO), 'seasons': years})
     print(f'{len(games)} stadium games across {len(years)} seasons; '
           f'{sum("kickoff" in g for g in games)} with timed kickoff, {sum("final" in g for g in games)} with timed finish; '
           f'{sum(g.get("result") == "win" for g in games)} home wins; '
@@ -276,21 +263,44 @@ def sync(destination, first, last, full=False, *, automatic=False, results_only=
     return bool(errors)
 
 
+def finalize_timing(years):
+    games = (game for season in years.values() for game in season)
+    for game in games:
+        line = game.get('linescore')
+        # Some legacy feeds timestamp the opening quarter several hours after
+        # scheduled kickoff without a valid first-play anchor. Keep the points,
+        # but do not publish that feed's implausible wall clocks as observations.
+        if line and not game.get('kickoff') and game['scheduled'] and line['ends'][0]:
+            if line['ends'][0]-game['scheduled'] > 2.5*3600:
+                line['ends'] = [None] * len(line['periods'])
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--first', type=int, default=2016)
     today = datetime.now(ORLANDO).date()
-    parser.add_argument('--last', type=int, default=today.year - (today.month == 1))
+    parser.add_argument('--last', type=int, default=today.year)
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument('--full', action='store_true', help='refresh even previously cached seasons and games')
-    modes.add_argument('--automatic', action='store_true', help='update only the active season, July through January')
+    modes.add_argument('--automatic', action='store_true', help='update this year and, in January, the previous season')
+    modes.add_argument('--seed-only', action='store_true', help='initialize or re-export the archive without fetching ESPN')
     modes.add_argument('--backfill-results', action='store_true', help='fill missing results for saved games from schedules only')
     modes.add_argument('--backfill-scores', action='store_true', help='fill missing quarter scores from completed game summaries')
-    parser.add_argument('--output', type=Path, default=Path(__file__).with_name('football-games.json'))
+    parser.add_argument('--db', type=Path, help='persistent SQLite archive (beside a custom --output by default)')
+    parser.add_argument('--seed', type=Path, default=DEFAULT_SEED, help='bundled or legacy JSON seed')
+    parser.add_argument('--output', type=Path, default=DEFAULT_OUTPUT, help='generated browser JSON')
     args = parser.parse_args()
     if args.last < args.first:
         parser.error('--last must not precede --first')
-    return sync(args.output, args.first, args.last, args.full, automatic=args.automatic,
+    default_db = DEFAULT_DATABASE if args.output.resolve() == DEFAULT_OUTPUT else args.output.with_suffix('.sqlite')
+    database = args.db or default_db
+    if database.resolve() in {args.output.resolve(), args.seed.resolve()}:
+        parser.error('--db must be different from the JSON seed and output')
+    database.parent.mkdir(parents=True, exist_ok=True)
+    seed_archive(args.output, args.seed, database=database)
+    if args.seed_only:
+        return False
+    return sync(args.output, args.first, args.last, args.full, database=database, automatic=args.automatic,
                 results_only=args.backfill_results, scores_only=args.backfill_scores, today=today)
 
 

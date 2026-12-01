@@ -12,7 +12,7 @@ EXPOSE 8080
 FROM python:3.13-slim AS football
 WORKDIR /opt/replay
 RUN mkdir /state && chown 10001:10001 /state
-COPY visualization/sync_football.py visualization/football-worker.py ./
+COPY visualization/sync_football.py visualization/football_store.py visualization/football-worker.py ./
 COPY --chmod=0644 visualization/football-games.json ./football-games.seed.json
 USER 10001:10001
 CMD ["python", "-u", "football-worker.py"]

@@ -2,10 +2,12 @@ import unittest
 from datetime import date
 import json
 from pathlib import Path
+import sqlite3
+import sys
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from sync_football import local_stamp, schedule_games, play_timing, seed_scores, sync
+from sync_football import local_stamp, main, schedule_games, play_timing, seed_archive, sync
 
 
 def event(game_id='1', status='STATUS_FINAL', venue='Acrisure Bounce House', known=True, neutral=False):
@@ -16,6 +18,45 @@ def event(game_id='1', status='STATUS_FINAL', venue='Acrisure Bounce House', kno
 
 
 class FootballTests(unittest.TestCase):
+    def test_legacy_cli_outputs_migrate_to_separate_databases(self):
+        with TemporaryDirectory() as tmp, patch('sync_football.DEFAULT_DATABASE', Path(tmp) / 'shared.sqlite'):
+            for name in ('first', 'second'):
+                output = Path(tmp) / f'{name}.json'
+                season = schedule_games({'events': [event(name, 'STATUS_SCHEDULED')]})
+                output.write_text(json.dumps({'seasons': {'2025': season}}))
+                argv = ['sync_football.py', '--seed-only', '--output', str(output)]
+                with patch.object(sys, 'argv', argv):
+                    self.assertFalse(main())
+                self.assertEqual(json.loads(output.read_text())['seasons']['2025'], season)
+            for name in ('first', 'second'):
+                database = Path(tmp) / f'{name}.sqlite'
+                self.assertTrue(database.is_file())
+                with sqlite3.connect(database) as conn:
+                    self.assertEqual(conn.execute('SELECT event_id FROM football_games').fetchall(), [(name,)])
+
+    def test_sqlite_migrates_history_and_upserts_new_games_after_restart(self):
+        prior = schedule_games({'events': [event('old-final')]})
+        prior[0].update(timing_checked=True, result='win')
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'football-games.json'
+            path.write_text(json.dumps({'seasons': {'2025': prior}}))
+            database = path.with_suffix('.sqlite')
+            first = {'requestedSeason': {'year': 2025}, 'events': [event('new', 'STATUS_SCHEDULED', known=False)]}
+            second = {'requestedSeason': {'year': 2025}, 'events': [event('new', 'STATUS_SCHEDULED')]}
+            with patch('sync_football.fetch', return_value=first):
+                self.assertFalse(sync(path, 2025, 2025, automatic=True, today=date(2025, 10, 1)))
+            self.assertTrue(database.is_file())
+            path.unlink()  # Simulate a restart without the disposable browser export.
+            with patch('sync_football.fetch', return_value=second):
+                self.assertFalse(sync(path, 2025, 2025, automatic=True, today=date(2025, 10, 2)))
+            with sqlite3.connect(database) as conn:
+                games = {event_id: json.loads(payload) for event_id, payload in conn.execute(
+                    'SELECT event_id, payload FROM football_games WHERE season = 2025 ORDER BY position')}
+            self.assertEqual(games['old-final'], prior[0])
+            self.assertEqual(games['new']['scheduled'], local_stamp('2025-09-20T19:30Z'))
+            self.assertEqual(set(games), {'new', 'old-final'})
+            self.assertEqual(json.loads(path.read_text())['seasons']['2025'], list(games.values()))
+
     def test_rebuild_seeds_scorecards_into_existing_cache_without_replacing_newer_records(self):
         card = {'away': 'UNC', 'periods': [[7,0],[3,7],[0,7],[7,3]], 'ends': [None]*4}
         older = {'id': 'old', 'completed': True, 'kickoff': 800, 'result': 'win'}
@@ -25,7 +66,7 @@ class FootballTests(unittest.TestCase):
             dest.write_text(json.dumps({'seasons': {'2025': [older, recent]}}))
             seed.write_text(json.dumps({'seasons': {'2025': [dict(older, kickoff=400, linescore=card),
                                                              dict(recent, linescore=card)]}}))
-            seed_scores(dest, seed)
+            seed_archive(dest, seed)
             self.assertEqual(json.loads(dest.read_text())['seasons']['2025'], [dict(older, linescore=card), recent])
 
     def test_score_backfill_reads_summary_periods_without_overwriting_recorded_kickoff(self):
@@ -134,15 +175,34 @@ class FootballTests(unittest.TestCase):
         self.assertEqual({g['id']:g for g in result['2025'] if g['completed']}, {g['id']:g for g in old})
         self.assertIn('new', {g['id'] for g in result['2025']})
 
-    def test_autosync_january_checks_previous_season_and_offseason_is_offline(self):
+    def test_autosync_discovers_new_games_in_the_offseason(self):
         with TemporaryDirectory() as tmp:
             path = Path(tmp) / 'games.json'
-            original = json.dumps({'seasons':{'2025':[]}})
-            path.write_text(original)
-            with patch('sync_football.fetch') as fetch:
+            payload = {'requestedSeason': {'year': 2026}, 'events': [event('new', 'STATUS_SCHEDULED')]}
+            with patch('sync_football.fetch', return_value=payload) as fetch:
                 self.assertFalse(sync(path, 2016, 2026, automatic=True, today=date(2026,3,10)))
-                fetch.assert_not_called()
-                self.assertEqual(path.read_text(),original)
-                fetch.return_value = {'requestedSeason':{'year':2025}, 'events':[event('new','STATUS_SCHEDULED')]}
+                fetch.assert_called_once_with('teams/2116/schedule?season=2026')
+            self.assertEqual(json.loads(path.read_text())['seasons']['2026'][0]['id'], 'new')
+
+    def test_autosync_january_refreshes_both_seasons(self):
+        def response(url):
+            year = int(url.split('=')[1])
+            return {'requestedSeason': {'year': year}, 'events': [event(str(year), 'STATUS_SCHEDULED')]}
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'games.json'
+            with patch('sync_football.fetch', side_effect=response) as fetch:
                 self.assertFalse(sync(path, 2016, 2026, automatic=True, today=date(2026,1,5)))
-                fetch.assert_called_once_with('teams/2116/schedule?season=2025')
+                self.assertCountEqual([args[0] for args, _ in fetch.call_args_list],
+                                      ['teams/2116/schedule?season=2025', 'teams/2116/schedule?season=2026'])
+            self.assertEqual(set(json.loads(path.read_text())['seasons']), {'2025', '2026'})
+
+    def test_failed_upstream_refresh_can_restore_the_browser_export_from_sqlite(self):
+        with TemporaryDirectory() as tmp:
+            path, seed = (Path(tmp) / name for name in ('export.json', 'seed.json'))
+            season = schedule_games({'events': [event('saved', 'STATUS_SCHEDULED')]})
+            seed.write_text(json.dumps({'seasons': {'2025': season}}))
+            seed_archive(path, seed)
+            path.unlink()
+            with patch('sync_football.fetch', side_effect=OSError('feed unavailable')):
+                self.assertTrue(sync(path, 2025, 2025, automatic=True, today=date(2025, 10, 1)))
+            self.assertEqual(json.loads(path.read_text())['seasons']['2025'], season)

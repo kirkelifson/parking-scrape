@@ -599,7 +599,7 @@
     document.addEventListener('visibilitychange', () => { lastTick = 0; });
     requestAnimationFrame(tick);
     try {
-      const schedule = readJSON('football-games.json').catch(() => null);
+      const schedule = readJSON('data/football-games.json').catch(() => readJSON('football-games.json')).catch(() => null);
       manifest = await readJSON('data/index.json');
       for (const [key, data] of Object.entries(window.UCFCampus)) {
         campusIndices[key] = manifest.garages.flatMap((id, i) => Object.hasOwn(data.garages, id) ? [i] : []);

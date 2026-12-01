@@ -8,6 +8,10 @@
 /parking.sqlite-journal
 /parking.sqlite-shm
 /parking.sqlite-wal
+/football.sqlite
+/football.sqlite-journal
+/football.sqlite-shm
+/football.sqlite-wal
 /visualization/data/
 
 # Local tooling artifacts

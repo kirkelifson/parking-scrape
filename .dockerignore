@@ -9,6 +9,7 @@
 !visualization/style.css
 !visualization/football-games.json
 !visualization/sync_football.py
+!visualization/football_store.py
 !visualization/football-worker.py
 !visualization/vendor/
 !visualization/vendor/three.min.js
