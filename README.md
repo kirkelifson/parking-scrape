@@ -138,23 +138,22 @@ Replay tests: `node --test visualization/test_*.cjs` and
 ## Usage
 
 * Must have postgresql installed and running, and a browser installed.
-* Override DB_USER, DB_PASSWORD, DH_HOST, and DB_NAME as needed.
+* Override `DB_USER`, `DB_PASSWORD`, `DB_HOST`, and `DB_NAME` as needed.
 
 ```bash
 apt install chromium
-rvm install 3.3.6
 git clone https://github.com/kirkelifson/parking-scrape.git
 cd parking-scrape
-gem install bundler
-bundle install
-ruby create-database.rb
-ruby parking-scrape.rb
+mise install ruby@4.0.10
+mise exec ruby@4.0.10 -- ruby -S bundle install
+mise exec ruby@4.0.10 -- ruby -S bundle exec ruby create_database.rb
+mise exec ruby@4.0.10 -- ruby -S bundle exec ruby parking_scrape.rb
 ```
 
 Example debug output:
 
 ```
-% LOG_LEVEL=debug ruby parking_scrape.rb
+% LOG_LEVEL=debug mise exec ruby@4.0.10 -- ruby -S bundle exec ruby parking_scrape.rb
 D, [2024-11-20T22:36:42.792057 #2275135] DEBUG -- : Name		Available	Total
 D, [2024-11-20T22:36:42.814712 #2275135] DEBUG -- : Garage A	1411		1647
 D, [2024-11-20T22:36:42.816934 #2275135] DEBUG -- : Garage B	1289		1289
