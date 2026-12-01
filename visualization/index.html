@@ -12,7 +12,7 @@
     const reportConsoleError = console.error;
     console.error = (...args) => { window.__errlog.push(args.map(String).join(' ')); reportConsoleError(...args); };
   </script>
-  <link rel="stylesheet" href="style.css?v=16">
+  <link rel="stylesheet" href="style.css?v=17">
   <script defer src="vendor/three.min.js?v=1"></script>
   <script defer src="campus-detail.js?v=2"></script>
   <script defer src="downtown-detail.js?v=1"></script>
@@ -23,7 +23,8 @@
   <script defer src="landscape.js?v=5"></script>
   <script defer src="surface-lots.js?v=2"></script>
   <script defer src="parked.js?v=3"></script>
-  <script defer src="stadium.js?v=8"></script>
+  <script defer src="stadium.js?v=11"></script>
+  <script defer src="basketball-arena.js?v=4"></script>
   <script defer src="greek-walk.js?v=1"></script>
   <script defer src="greek.js?v=3"></script>
   <script defer src="highway.js?v=8"></script>
@@ -31,8 +32,8 @@
   <script defer src="highway-scene.js?v=7"></script>
   <script defer src="eola.js?v=2"></script>
   <script defer src="eola-scene.js?v=3"></script>
-  <script defer src="scene.js?v=41"></script>
-  <script defer src="app.js?v=32"></script>
+  <script defer src="scene.js?v=43"></script>
+  <script defer src="app.js?v=38"></script>
 </head>
 <body>
   <header class="masthead">
@@ -76,6 +77,7 @@
         <button type="button" id="zoom-out" title="Zoom out" aria-label="Zoom out">−</button>
         <button type="button" id="reset" title="Reset camera" aria-label="Reset camera">⌂</button>
         <button type="button" id="focus-mall" title="Focus Memory Mall" aria-label="Focus Memory Mall">Mall</button>
+        <button type="button" id="focus-arena" class="camera-district" title="Focus Addition Financial Arena" aria-label="Focus Addition Financial Arena" hidden>Arena</button>
         <button type="button" id="focus-greek" class="camera-district" title="Focus Greek Row" aria-label="Focus Greek Row">Greek</button>
         <button type="button" id="focus-lots" class="camera-district" title="Cycle through animated surface lots" aria-label="Focus next surface lot" hidden>Lots</button>
         <button type="button" id="focus-highway" class="camera-district" title="Focus SR 408 and the I-4 interchange" aria-label="Focus SR 408" hidden>408</button>
@@ -91,7 +93,12 @@
       <div id="game-note" class="game-note" hidden>
         <span id="game-detail"></span>
         <table id="game-score" class="game-score" hidden></table>
-        <div class="game-actions"><a id="game-source" target="_blank" rel="noopener noreferrer">Game record ↗</a><button type="button" id="focus-scoreboard">View scoreboard</button></div>
+        <div class="game-actions">
+          <a id="game-source" target="_blank" rel="noopener noreferrer">Game record ↗</a>
+          <button type="button" id="focus-scoreboard">View scoreboard</button>
+          <button type="button" id="arena-arrivals" hidden>Watch arrivals</button>
+          <button type="button" id="arena-exits" hidden>Watch exits</button>
+        </div>
       </div>
       <div class="list-head"><span>GARAGE</span><span>OCCUPIED</span></div>
       <div id="garages" class="garages"></div>
@@ -103,7 +110,7 @@
       <div id="highway-note" class="game-note" hidden><span id="highway-detail"></span> <button type="button" id="focus-incident" hidden>View crash</button></div>
       <div id="greek-note" class="game-note" hidden><span id="greek-detail"></span> <button type="button" id="focus-walk" hidden>Follow fans</button></div>
       <p class="traffic-note">Vehicle and swan boat routes, waiting lines, traffic incidents, Chopper 2 flights, and Greek Row parties are simulated, not recorded.</p>
-      <details class="method"><summary>About the replay</summary><p>The archive records available spaces, not individual cars. Moving cars illustrate sampled changes in occupied spaces, not actual vehicle counts, routes, or simultaneous arrivals and departures. Times are shown as recorded; the archive does not specify a timezone.</p><p>Football uses historical home games and aligns Orlando local time to the recorded clock. Where available, timestamps from the game feed mark kickoff, halftime, and the finish. Missing timing is estimated; plays, fan movement, tailgates, and fireworks are illustrated. Parking readings are unchanged.</p></details>
+      <details class="method"><summary>About the replay</summary><p>The archive records available spaces, not individual cars. Moving cars illustrate sampled changes in occupied spaces, not actual vehicle counts, routes, or simultaneous arrivals and departures. Times are shown as recorded; the archive does not specify a timezone.</p><p>Football and basketball use historical home games and align Orlando local time to the recorded clock. The replay labels estimated game times separately from recorded scores. Play, fan movement, lighting and victory fireworks are illustrated. Tailgates are only simulated at football games. Parking readings are unchanged.</p></details>
     </aside>
   </main>
   <footer class="transport" aria-label="Replay controls">
@@ -115,7 +122,7 @@
       </div>
       <div class="now"><div class="clock-line"><time id="clock">—</time><span id="daylight" class="daylight" hidden></span></div><span id="status-line" class="status-line" role="status">15 MIN / FRAME</span></div>
       <label class="speed">SPEED <select id="speed" aria-label="Playback speed"><option value="0.25">0.25x</option><option value="0.5">0.5x</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option><option value="16">16×</option><option value="32">32×</option></select></label>
-      <label class="game-picker" hidden><span>UCF FOOTBALL</span> <select id="games" aria-label="Jump to a home football game" disabled><option value="">Home games</option></select></label>
+      <label class="game-picker" hidden><span>UCF SPORTS</span> <select id="games" aria-label="Jump to a UCF home game" disabled><option value="">Home games</option></select></label>
       <form class="date-jump" id="date-jump">
         <div class="date">
           <label for="date">JUMP TO</label>
@@ -127,7 +134,7 @@
     </div>
     <div class="timelines">
       <div class="timeline">
-        <div class="timeline-head"><span id="archive-title" class="eyebrow">MAIN CAMPUS · ARCHIVE COVERAGE</span><div class="legend"><i></i> Readings <i></i> Missing <span id="game-legend" hidden>Home game</span></div></div>
+        <div class="timeline-head"><span id="archive-title" class="eyebrow">MAIN CAMPUS · ARCHIVE COVERAGE</span><div class="legend"><i></i> Readings <i></i> Missing <span id="game-legend" hidden></span></div></div>
         <div id="archive-game-rail" class="game-rail" aria-hidden="true"></div>
         <div class="track"><canvas id="coverage" aria-hidden="true"></canvas><input type="range" id="scrub" min="0" max="1" value="0" aria-labelledby="archive-title"></div>
         <div id="ticks" class="ticks" aria-hidden="true"></div>

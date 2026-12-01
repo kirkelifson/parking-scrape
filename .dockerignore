@@ -11,6 +11,8 @@
 !visualization/sync_football.py
 !visualization/football_store.py
 !visualization/football-worker.py
+!visualization/basketball-games.json
+!visualization/sync_basketball.py
 !visualization/vendor/
 !visualization/vendor/three.min.js
 !visualization/vendor/three.LICENSE

@@ -1,6 +1,6 @@
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
-const { playAt, gameAt, scoreAt, fireworksAt, build, dayGameBands, archiveGameMarkers } = require('./stadium.js');
+const { playAt, gameAt, gameWindow, scoreAt, periodLabel, fireworksAt, build, dayGameBands, archiveGameMarkers } = require('./stadium.js');
 const THREE = require('./vendor/three.min.js');
 global.window = {};
 require('./campus.js');
@@ -37,6 +37,93 @@ test('the scorecard reveals only completed quarters and includes overtime withou
   assert.deepEqual(scoreAt(game,49800).total,[24,20]);
   assert.equal(scoreAt(game,49800).label,'FINAL');
   assert.equal(scoreAt({},49800),null);
+});
+
+test('men’s basketball shows halves and overtime without revealing later points', () => {
+  const game = {sport:'mens-basketball', kickoff:36000, halftime:[38300,39200], final:44000,
+    linescore:{away:'BYU', periods:[[31,30],[34,35],[12,9]], ends:[38300,43200,44000]}};
+  assert.deepEqual(game.linescore.periods.map((_, i) => periodLabel(i, game)), ['1H','2H','OT']);
+  assert.equal(scoreAt(game, 36000).label, 'TIPOFF');
+  assert.equal(scoreAt(game, 39000).label, 'HALFTIME');
+  assert.deepEqual(scoreAt(game, 39000).total, [31,30]);
+  assert.deepEqual(scoreAt(game, 43500).total, [65,65]);
+  assert.deepEqual(scoreAt(game, 44000).total, [77,74]);
+});
+
+test('women’s basketball shows quarters and does not invent scores from a final total', () => {
+  const game = {sport:'womens-basketball', scheduled:36000, final:43000, completed:true, finalScore:[67,61],
+    opponent:'Houston'};
+  assert.equal(periodLabel(3, game), 'Q4');
+  assert.equal(scoreAt(game, 40000), null);
+  assert.deepEqual(scoreAt(game, 43000).total, [67,61]);
+  assert.deepEqual(scoreAt(game, 43000).periods, []);
+  const withQuarters = {...game, linescore:{away:'HOU', periods:[[15,13],[16,17],[14,14],[22,17]],
+    ends:[37300,38600,40700,43000]}};
+  assert.equal(scoreAt(withQuarters, 38600).label, 'HALFTIME');
+  assert.deepEqual(scoreAt(withQuarters, 41000).total, [45,44]);
+});
+
+test('basketball scores change at recorded plays and roll back accurately when seeking', () => {
+  const game = {sport:'mens-basketball', scheduled:36000, halftime:[39000,39900], final:43000,
+    linescore:{away:'BYU', periods:[[5,2],[2,3]], ends:[39000,43000],
+      scoring:[[[1150,2,0,36230],[940,2,2,36790],[380,5,2,38210]], [[900,5,3,40410],[120,7,5,42780]]]}};
+  assert.deepEqual(scoreAt(game,36229).total,[0,0]);
+  assert.deepEqual(scoreAt(game,36230).total,[2,0]);
+  assert.equal(scoreAt(game,36230).estimated,false);
+  assert.deepEqual(scoreAt(game,36800).periods,[null,null]);
+  assert.deepEqual(scoreAt(game,36800).total,[2,2]);
+  assert.deepEqual(scoreAt(game,39100).periods,[[5,2],null]);
+  assert.deepEqual(scoreAt(game,40410).total,[5,3]);
+  assert.deepEqual(scoreAt(game,43000).total,[7,5]);
+  assert.deepEqual(scoreAt(game,36230).total,[2,0]);
+});
+
+test('missing play wall clocks use the game clock between observed anchors', () => {
+  const game = {sport:'womens-basketball', scheduled:36000, final:42500,
+    linescore:{away:'HOU', periods:[[2,3],[4,6],[7,6],[8,10]], ends:[37500,38700,41200,42500],
+      scoring:[[[480,0,2,36300],[360,2,2,null],[240,2,3,36900]],null,null,null]}};
+  assert.deepEqual(scoreAt(game,36599).total,[0,2]);
+  assert.deepEqual(scoreAt(game,36600).total,[2,2]);
+  assert.equal(scoreAt(game,36600).estimated,true);
+  assert.equal(scoreAt(game,36900).estimated,false);
+  assert.equal(scoreAt(game,37600).periodOnly,true);
+});
+
+test('observed second-half points are not delayed by an estimated halftime', () => {
+  const game = {sport:'mens-basketball', scheduled:36000, final:43000,
+    linescore:{away:'BYU', periods:[[30,22],[40,35]], ends:[null,43000],
+      scoring:[[[1,30,22,39500]],[[1140,32,22,40180],[0,70,57,43000]]]}};
+  assert.equal(gameWindow(game).halftime[0],39500);
+  assert.equal(gameWindow(game).halftime[1],40180);
+  assert.deepEqual(scoreAt(game,40180).total,[32,22]);
+  assert.equal(scoreAt(game,40180).estimated,false);
+});
+
+test('a missing break clock stays estimated and reveals the first half at the illustrated halftime', () => {
+  const game = {sport:'mens-basketball', scheduled:36000,
+    linescore:{away:'BYU', periods:[[18,12],[20,23]], ends:[null,null]}};
+  const start = gameWindow(game).halftime[0];
+  assert.deepEqual(scoreAt(game, start - 1).total, [0,0]);
+  assert.deepEqual(scoreAt(game, start).total, [18,12]);
+  assert.equal(scoreAt(game, start).label, 'HALFTIME');
+  assert.equal(scoreAt(game, start).estimated, true);
+});
+
+test('arena phases use a short arrival window, have no tailgates, and favor play over arrivals', () => {
+  const first = {sport:'womens-basketball', scheduled:36000, attendance:2400};
+  const second = {sport:'mens-basketball', scheduled:43200, attendance:7500};
+  const times = gameWindow(first);
+  assert.ok(times.arrival > first.scheduled - 5400 && times.end < first.scheduled + 9000);
+  assert.equal(gameAt([first], times.arrival - 1).mode, 'quiet');
+  assert.equal(gameAt([first], first.scheduled - 60).mode, 'pregame');
+  const active = gameAt([second, first], times.end - 1);
+  assert.equal(active.game, first);
+  assert.equal(active.mode, 'play');
+  assert.equal(active.tailgate, 0);
+  assert.ok(active.crowd > 0 && active.crowd < .5);
+  assert.equal(gameAt([first], times.end).mode, 'postgame');
+  assert.equal(gameAt([first], times.clear).mode, 'quiet');
+  assert.equal(gameAt([{...first, scheduled:null}], first.scheduled).mode, 'quiet');
 });
 
 test('Acrisure Bounce House occupies the northeast of Main Campus only', () => {
@@ -113,4 +200,18 @@ test('student-section fireworks celebrate a confirmed UCF win after its timed fi
   for (const t of [-13000,-12000,-7000,-900,-1,1200,21600]) assert.equal(sample(t), null);
   for (const change of [{result:'loss'}, {result:'tie'}, {result:undefined}, {completed:false}, {final:undefined}])
     assert.equal(sample(60,{...game,...change}),null);
+});
+
+test('both basketball teams celebrate confirmed wins after the replay finish, even if the finish is estimated', () => {
+  for (const sport of ['mens-basketball','womens-basketball']) {
+    const game = {sport, id:'23', scheduled:36000, result:'win', completed:true};
+    const sample = (t, g=game) => fireworksAt(gameAt([g], gameWindow(g).end + t));
+    assert.equal(sample(-1), null);
+    assert.ok(sample(60) && sample(1800));
+    assert.ok(sample(60, {...game, final:44000}));
+    assert.equal(sample(2160), null);
+    for (const change of [{result:'loss'}, {result:'tie'}, {result:undefined}, {completed:false}]) {
+      assert.equal(sample(60,{...game,...change}),null);
+    }
+  }
 });

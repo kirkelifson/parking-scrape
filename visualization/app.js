@@ -10,6 +10,14 @@
   const shortDate = new Intl.DateTimeFormat('en-US', {month:'short', day:'numeric', year:'numeric', timeZone:'UTC'});
   const kickoffTime = new Intl.DateTimeFormat('en-US', {hour:'numeric', minute:'2-digit', timeZone:'UTC'});
   const gameModes = {pregame:'Pregame', play:'On field', halftime:'Halftime', postgame:'Postgame'};
+  const sports = {football:['Football','college-football','FB'],
+    'mens-basketball':['Men’s basketball','mens-college-basketball','MBB'],
+    'womens-basketball':['Women’s basketball','womens-college-basketball','WBB']};
+  const gameSport = game => game.sport ?? 'football';
+  const gameTime = game => game.kickoff ?? game.scheduled;
+  const {isBasketball} = ParkingStadium;
+  const venue = game => isBasketball(game) ? 'arena' : 'stadium';
+  const startLabel = game => isBasketball(game) ? 'Tipoff' : 'Kickoff';
   const campusInfo = {
     main: ['01', 'Main campus', 'https://map.ucf.edu/'],
     downtown: ['02', 'Downtown', 'https://www.ucf.edu/downtown/transportation/']
@@ -24,7 +32,10 @@
   const monthsCache = new Map();
   const rows = new Map();
   const gamesByDay = new Map(), jumps = new Map();
-  let games = [], greekWins = [], football, gameNotice = '';
+  const observedDays = new Set();
+  let games = [], footballGames = [], basketballGames = [], greekWins = [], football, basketball;
+  let gameNotice = '', gameVenue = null, shownGame = null;
+  let arenaWalk = null;
   let scene, manifest, campus, selected = null, selectedLot = null, frames, month, frame;
   let day;
   let samples = {}, phase = 0, playing = false, pending = false, requestId = 0;
@@ -36,8 +47,10 @@
   function updateScene(rebuildTraffic = false) {
     const recorded = ready() ? time() + phase * SLOT : undefined;
     const history = rebuildTraffic ? recentTraffic() : undefined;
-    football = ParkingStadium.gameAt(games, recorded);
-    const expressway = scene?.update(samples, recorded, history, football, manifest?.firstSeen, greekWins);
+    football = ParkingStadium.gameAt(footballGames, recorded);
+    if (arenaWalk && !(recorded >= arenaWalk.start && recorded < arenaWalk.end)) arenaWalk = null;
+    basketball = ParkingStadium.gameAt(arenaWalk ? [arenaWalk.game] : basketballGames, recorded);
+    const expressway = scene?.update(samples, recorded, history, football, manifest?.firstSeen, greekWins, basketball);
     $('highway-note').hidden = !expressway || recorded === undefined;
     $('focus-incident').hidden = !expressway?.event;
     if (expressway && $('highway-detail').textContent !== expressway.status) $('highway-detail').textContent = expressway.status;
@@ -56,28 +69,50 @@
       badge.hidden = false;
     }
   }
+  function gameForDisplay(recorded) {
+    if (campus !== 'main') return {};
+    const today = gamesByDay.get(Math.floor(recorded / DAY) * DAY) ?? [];
+    const local = gameVenue ? today.filter(game => venue(game) === gameVenue) : [];
+    const [preferred, other] = gameVenue === 'arena' ? [basketball, football] : [football, basketball];
+    if (preferred.game) return preferred;
+    if (other.game && !local.length) return other;
+    const options = local.length ? local : today;
+    const distance = game => Math.abs((gameTime(game) ?? game.day) - recorded);
+    const game = options.reduce((nearest, candidate) => !nearest || distance(candidate) < distance(nearest) ? candidate : nearest, null);
+    return {game, score:ParkingStadium.scoreAt(game, recorded)};
+  }
+  function fanWindow(game, direction) {
+    const timing = isBasketball(game) && ParkingStadium.gameWindow(game);
+    if (!timing) return null;
+    const [start, end] = direction === 'arrivals' ? [timing.arrival, timing.kickoff] : [timing.end, timing.clear];
+    const target = start + .33 * (end - start), day = Math.floor(target / DAY) * DAY;
+    return observedDays.has(day) ? {start, end, target, day} : null;
+  }
   function refreshGame(recorded) {
-    const game = campus === 'main' ? football.game ?? gamesByDay.get(Math.floor(recorded / DAY) * DAY) : null;
-    const score = football.game === game ? football.score : ParkingStadium.scoreAt(game,recorded);
-    const key = game ? `${game.id}:${football.mode}:${score?.label}:${score?.completed}` : '';
+    const {game, mode:phase, score} = gameForDisplay(recorded);
+    const key = game ? `${gameSport(game)}:${game.id}:${phase}:${score?.label}:${score?.completed}:${score?.total}:${score?.estimated}` : '';
     if (key === gameNotice) return;
     gameNotice = key;
+    shownGame = game;
     $('game-note').hidden = !game;
     if (!game) return;
-    const time = game.kickoff ?? game.scheduled;
-    const timing = time == null ? 'Kickoff TBD' : `${game.kickoff ? 'Kickoff' : 'Scheduled'} ${kickoffTime.format(time * 1000)} ET`;
-    const mode = gameModes[football.mode];
+    const time = gameTime(game), sport = gameSport(game), start = startLabel(game);
+    const timing = time == null ? `${start} TBD` : `${game.kickoff ? start : `Scheduled ${start.toLowerCase()}`} ${kickoffTime.format(time * 1000)} ET`;
+    const mode = phase === 'play' && isBasketball(game) ? 'On court' : gameModes[phase];
     const estimated = mode === 'Halftime' && !game.halftime || mode === 'Postgame' && !ParkingStadium.recordedFinish(game);
-    const result = mode === 'Postgame' && game.result && (game.result === 'tie' ? 'Tie' : `UCF ${game.result}`);
-    $('game-detail').textContent = [`UCF vs ${game.opponent}`, timing, mode && `${mode}${estimated ? ' (est.)' : ''}`, result].filter(Boolean).join(' · ');
-    $('game-source').href = `https://www.espn.com/college-football/game/_/gameId/${game.id}`;
+    const result = (mode === 'Postgame' || score?.label === 'FINAL') && game.result && (game.result === 'tie' ? 'Tie' : `UCF ${game.result}`);
+    $('game-detail').textContent = [sports[sport][0], `UCF vs ${game.opponent}`, timing, mode && `${mode}${estimated ? ' (est.)' : ''}`, result].filter(Boolean).join(' · ');
+    $('game-source').href = `https://www.espn.com/${sports[sport][1]}/game/_/gameId/${encodeURIComponent(game.id)}`;
+    $('focus-scoreboard').textContent = isBasketball(game) ? 'View arena' : 'View scoreboard';
+    $('arena-arrivals').hidden = !fanWindow(game, 'arrivals');
+    $('arena-exits').hidden = !fanWindow(game, 'exits');
     const table=$('game-score');
     table.hidden=!score;
     if(!score) return;
     const caption=document.createElement('caption');
-    caption.textContent=`${score.label}${score.estimated?' · timing estimated':''}`;
+    caption.textContent=`${score.label}${score.periodOnly?' · period totals only':''}${score.estimated?' · timing estimated':''}`;
     const head=document.createElement('thead'), headings=head.insertRow();
-    for(const label of ['Team',...score.periods.map((_,i)=>ParkingStadium.periodLabel(i)),'Total']) {
+    for(const label of ['Team',...score.periods.map((_,i)=>ParkingStadium.periodLabel(i,game)),'Total']) {
       const th=document.createElement('th'); th.scope='col'; th.textContent=label; headings.append(th);
     }
     const body=document.createElement('tbody');
@@ -90,19 +125,30 @@
     table.replaceChildren(caption,head,body);
   }
 
-  function loadGames(schedule) {
-    games = Object.values(schedule?.seasons ?? {}).flat().sort((a,b) => b.day - a.day);
-    greekWins = ParkingGreekWalk.winEvents(games, ParkingStadium.recordedFinish);
-    const observedDays = new Set((manifest.campusDays?.main ?? manifest.days).map(([t]) => t));
+  function loadGames(footballSchedule, basketballSchedule) {
+    const list = schedule => Object.values(schedule?.seasons ?? {}).flat();
+    footballGames = list(footballSchedule);
+    basketballGames = list(basketballSchedule).filter(isBasketball);
+    games = [...footballGames, ...basketballGames].sort((a,b) => b.day - a.day || (gameTime(b) ?? 0) - (gameTime(a) ?? 0));
+    greekWins = ParkingGreekWalk.winEvents(footballGames, ParkingStadium.recordedFinish);
+    for (const [t] of manifest.campusDays?.main ?? manifest.days) observedDays.add(t);
     const picker = $('games');
+    const groups = Object.fromEntries(Object.entries(sports).map(([sport, [label]]) => {
+      const group = document.createElement('optgroup');
+      group.label = label;
+      return [sport, group];
+    }));
     for (const game of games) {
-      gamesByDay.set(game.day, game);
+      if (!gamesByDay.has(game.day)) gamesByDay.set(game.day, []);
+      gamesByDay.get(game.day).push(game);
       if (!observedDays.has(game.day)) continue;
-      jumps.set(game.id, game);
-      const time = game.kickoff ?? game.scheduled;
+      const sport = gameSport(game), key = `${sport}:${game.id}`;
+      jumps.set(key, game);
+      const time = gameTime(game);
       const label = time == null ? 'time TBD' : `${kickoffTime.format(time * 1000)} ET`;
-      picker.add(new Option(`${dateStr(game.day)} · ${game.opponent} · ${label}`, game.id));
+      groups[sport].append(new Option(`${dateStr(game.day)} · ${game.opponent} · ${label}`, key));
     }
+    picker.append(...Object.values(groups).filter(group => group.children.length));
     picker.disabled = !jumps.size;
     picker.closest('label').hidden = !jumps.size;
     if (archiveCoverage) drawArchiveGames(archiveCoverage);
@@ -122,12 +168,18 @@
   function drawArchiveGames(values) {
     const markers = campus === 'main' ? ParkingStadium.archiveGameMarkers(games, startDay, dayCount, values) : [];
     $('archive-game-rail').replaceChildren(...markers.map(({game,position,observed})=>{
-      const kickoff = game.kickoff ?? game.scheduled;
-      const timing = kickoff == null ? 'Kickoff TBD' : `${kickoffTime.format(kickoff*1000)} ET`;
-      const title = `${dateStr(game.day)} · UCF vs ${game.opponent} · ${timing}${observed ? '' : ' · No parking readings'}`;
-      return gameRailMark(`game-pin${observed ? '' : ' no-readings'}`, title, position);
+      const kickoff = gameTime(game);
+      const timing = kickoff == null ? `${startLabel(game)} TBD` : `${kickoffTime.format(kickoff*1000)} ET`;
+      const title = `${dateStr(game.day)} · ${sports[gameSport(game)][0]} · UCF vs ${game.opponent} · ${timing}${observed ? '' : ' · No parking readings'}`;
+      return gameRailMark(`game-pin ${gameSport(game)}${observed ? '' : ' no-readings'}`, title, position);
     }));
-    $('game-legend').hidden = !markers.length;
+    const legend = $('game-legend'), marked = new Set(markers.map(({game}) => gameSport(game)));
+    legend.replaceChildren(...Object.entries(sports).filter(([sport]) => marked.has(sport)).map(([sport, [label,,abbr]]) => {
+      const item = document.createElement('span');
+      item.className = sport; item.title = label; item.textContent = abbr;
+      return item;
+    }));
+    legend.hidden = !markers.length;
   }
 
   function drawDayGames(start) {
@@ -135,14 +187,16 @@
     const bands = campus === 'main' ? ParkingStadium.dayGameBands(games,start) : [];
     const marks = [], labels = [];
     for (const band of bands) {
-      const title = `UCF vs ${band.game.opponent}`;
-      if (band.left === null) { labels.push(`${title} · Kickoff TBD`); continue; }
+      const sport = gameSport(band.game), startName = startLabel(band.game);
+      const title = `${sports[sport][0]} · UCF vs ${band.game.opponent}`;
+      if (band.left === null) { labels.push(`${title} · ${startName} TBD`); continue; }
       const format = t => kickoffTime.format(t*1000);
       const endLabel = `${format(band.end)}${band.end >= start+DAY ? ' next day' : ''} ET`;
       const timing = band.kickoff === null ? `Continues until ${endLabel}` : `${format(band.start)}–${endLabel}`;
       const label = `${title} · ${timing}${band.estimated ? ' (est. finish)' : ''}`;
-      marks.push(gameRailMark(`game-band${band.estimated?' estimated':''}`,label,band.left,band.right));
-      if (band.kickoff !== null) marks.push(gameRailMark('game-kickoff',`${title} · ${band.game.kickoff == null ? 'Scheduled kickoff' : 'Kickoff'} ${format(band.start)} ET`,band.kickoff));
+      marks.push(gameRailMark(`game-band ${sport}${band.estimated?' estimated':''}`,label,band.left,band.right));
+      if (band.kickoff !== null) marks.push(gameRailMark(`game-kickoff ${sport}`,
+        `${title} · ${band.game.kickoff == null ? 'Scheduled ' + startName.toLowerCase() : startName} ${format(band.start)} ET`,band.kickoff));
       labels.push(label);
     }
     rail.replaceChildren(...marks);
@@ -275,6 +329,7 @@
   }
   function selectDayFrame(index, requested = frames[index][0]) {
     setPlaying(false);
+    arenaWalk = null;
     ++requestId; pending = false;
     noteUntil = 0;
     const actual = frames[index][0];
@@ -292,19 +347,34 @@
     message.textContent = !manifest ? 'Archive unavailable. Run the SQLite export and serve the visualization folder over HTTP.' : 'Could not load this part of the archive. Try another date or reload.';
     message.hidden = false;
   }
-  async function seek(t, explain = false, game = null, preferredCampus = campus) {
+  async function seek(t, explain = false, game = null, preferredCampus = campus, walk = null) {
     if (!manifest || !Number.isFinite(t)) return;
     const token = ++requestId;
     pending = true;
     try {
-      const lookup = locate(manifest.months, game?.day ?? t);
+      const lookup = locate(manifest.months, walk?.day ?? game?.day ?? t);
       const data = await getMonth(lookup.month);
       if (token !== requestId) return;
       let j = Math.min(data.length - 1, lowerBound(data, game ? t : lookup.time));
-      if (game) {
+      let tipoffPhase = 0;
+      if (walk) {
+        const first = lowerBound(data, Math.max(walk.day, walk.start));
+        const end = lowerBound(data, Math.min(walk.day + DAY, walk.end));
+        if (first === end) {
+          noteUntil = performance.now() + 4600;
+          statusMessage('NO PARKING READINGS DURING THIS WALK', true);
+          return;
+        }
+        j = Math.max(first, Math.min(end - 1, j));
+      } else if (game) {
         const times = ParkingStadium.gameWindow(game);
         const {first, end} = dayWindow(data, game.day);
         if (first === end) return;
+        // Start basketball at tipoff using the preceding parking reading if it covers tipoff.
+        if (isBasketball(game) && times?.kickoff === t && j > first && data[j][0] > t && t - data[j-1][0] < SLOT) {
+          j--;
+          tipoffPhase = (t-data[j][0]) / SLOT;
+        }
         if (times && (j >= end || data[j][0] > times.end)) {
           const before = j - 1;
           if (before >= first && data[before][0] >= times.arrival && data[before][0] < times.end) j = before;
@@ -313,16 +383,19 @@
       }
       const diff = data[j][0] - t;
       noteUntil = 0;
-      if (game && (game.kickoff != null || game.scheduled != null) && Math.abs(diff) >= SLOT) {
+      if (game && !walk && gameTime(game) != null && Math.abs(diff) >= SLOT) {
         noteUntil = performance.now() + 4600;
-        statusMessage(`NO KICKOFF READING · SHOWING ${stamp(data[j][0]).slice(11, 16)}`, true);
+        statusMessage(`NO ${startLabel(game).toUpperCase()} READING · SHOWING ${stamp(data[j][0]).slice(11, 16)}`, true);
       } else if (explain && diff >= SLOT) noteJump(diff, 'NEXT READING');
-      selectFrame(lookup.month, data, j, 0, game ? 'main' : preferredCampus);
+      if (game) gameVenue = venue(game);
+      arenaWalk = walk ? {...walk, game} : null;
+      selectFrame(lookup.month, data, j, tipoffPhase, game ? 'main' : preferredCampus);
       if (game) {
         focusGarage(null);
-        scene?.focus('stadium');
+        scene?.focus(gameVenue);
       }
       $('load-message').hidden = true;
+      if (walk && !matchMedia('(prefers-reduced-motion: reduce)').matches) setPlaying(true);
     } catch (error) {
       if (token === requestId) showError(error);
     } finally { if (token === requestId) pending = false; }
@@ -419,6 +492,7 @@
     selectedLot = null;
     const previous = selected;
     selected = Object.hasOwn(window.UCFCampus[campus].garages, id) ? id : null;
+    if (selected) gameVenue = null;
     scene?.focus(selected);
     if (selected !== previous) refreshTimelines();
     refreshReadings();
@@ -435,6 +509,7 @@
     $('campus-index').textContent = `CAMPUS ${index} / 02`;
     $('campus-title').textContent = title;
     $('focus-mall').hidden = key !== 'main';
+    $('focus-arena').hidden = key !== 'main';
     $('focus-greek').hidden = key !== 'main';
     $('focus-lots').hidden = key !== 'main';
     $('focus-highway').hidden = key !== 'downtown';
@@ -506,7 +581,9 @@
     if (playing && lastTick && !pending) {
       if (!canStep(1)) setPlaying(false);
       else {
-        const progress = frameProgress(phase, now - lastTick, Number($('speed').value));
+        const watchingBasketball = campus==='main' && gameVenue==='arena' && basketball?.mode==='play';
+        const scorePace = watchingBasketball && basketball.game.linescore?.scoring ? 8 : 1;
+        const progress = frameProgress(phase, now - lastTick, Number($('speed').value) / scorePace);
         if (progress.advance) {
           phase = .999;
           void step(1, true, progress.phase);
@@ -541,8 +618,19 @@
     $('zoom-in').addEventListener('click', () => scene?.zoomBy(1.28));
     $('zoom-out').addEventListener('click', () => scene?.zoomBy(1 / 1.28));
     $('focus-mall').addEventListener('click', () => { focusGarage(null); scene?.focus('mall'); });
+    $('focus-arena').addEventListener('click', event => {
+      event.currentTarget.blur(); focusGarage(null); gameVenue = 'arena'; scene?.focus('arena'); updateScene();
+    });
     $('focus-scoreboard').addEventListener('click', event => {
-      event.currentTarget.blur(); focusGarage(null); scene?.focus('scoreboard');
+      if (!shownGame) return;
+      event.currentTarget.blur(); focusGarage(null); gameVenue = venue(shownGame);
+      scene?.focus(gameVenue === 'arena' ? 'arena' : 'scoreboard');
+    });
+    for (const direction of ['arrivals','exits']) $('arena-' + direction).addEventListener('click', event => {
+      const walk = fanWindow(shownGame, direction);
+      if (!walk) return;
+      event.currentTarget.blur(); setPlaying(false);
+      void seek(walk.target, false, shownGame, 'main', walk);
     });
     $('focus-greek').addEventListener('click', () => { focusGarage(null); scene?.focus('greek'); });
     $('focus-walk').addEventListener('click', () => { focusGarage(null); scene?.focus('greek-walk'); });
@@ -558,7 +646,7 @@
     $('focus-highway').addEventListener('click', () => { focusGarage(null); scene?.focus('highway'); });
     $('focus-eola').addEventListener('click', event => { event.currentTarget.blur(); focusGarage(null); scene?.focus('eola'); });
     $('focus-incident').addEventListener('click', event => { event.currentTarget.blur(); focusGarage(null); scene?.focus('highway-incident'); });
-    $('reset').addEventListener('click', () => { focusGarage(null); scene?.reset(); });
+    $('reset').addEventListener('click', () => { gameVenue = null; focusGarage(null); scene?.reset(); updateScene(); });
     $('play').addEventListener('click', () => setPlaying(!playing));
     $('prev').addEventListener('click', () => { setPlaying(false); void step(-1); });
     $('next').addEventListener('click', () => { setPlaying(false); void step(1); });
@@ -568,8 +656,7 @@
       event.target.value = '';
       if (!game) return;
       setPlaying(false);
-      const kickoff = game.kickoff ?? game.scheduled ?? game.day;
-      void seek(kickoff, false, game);
+      void seek(gameTime(game) ?? game.day, false, game);
     });
     $('date-jump').addEventListener('submit', jumpToDate);
     date.addEventListener('input', () => showDateError(''));
@@ -594,12 +681,13 @@
     });
     window.__app = {
       state: () => ({campus, selected, time: time(), month, frame, phase, playing, pending, samples, speed: Number($('speed').value), status: status.textContent}),
-      debug: () => ({scene: scene?.debug(), manifest, football})
+      debug: () => ({scene: scene?.debug(), manifest, football, basketball})
     };
     document.addEventListener('visibilitychange', () => { lastTick = 0; });
     requestAnimationFrame(tick);
     try {
-      const schedule = readJSON('data/football-games.json').catch(() => readJSON('football-games.json')).catch(() => null);
+      const schedules = Promise.all(['football','basketball'].map(sport =>
+        readJSON(`data/${sport}-games.json`).catch(() => readJSON(`${sport}-games.json`)).catch(() => null)));
       manifest = await readJSON('data/index.json');
       for (const [key, data] of Object.entries(window.UCFCampus)) {
         campusIndices[key] = manifest.garages.flatMap((id, i) => Object.hasOwn(data.garages, id) ? [i] : []);
@@ -613,7 +701,7 @@
       refreshTimelines();
       const observer = new ResizeObserver(() => drawCalendar(archiveCoverage));
       observer.observe($('coverage'));
-      loadGames(await schedule);
+      loadGames(...await schedules);
       await seek(manifest.recommended ?? first, false, null, hash.get('campus') === 'downtown' ? 'downtown' : 'main');
       if (hash.get('garage')) focusGarage(hash.get('garage'));
       if (!matchMedia('(prefers-reduced-motion: reduce)').matches) setPlaying(true);

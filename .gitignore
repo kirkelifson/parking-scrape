@@ -12,6 +12,10 @@
 /football.sqlite-journal
 /football.sqlite-shm
 /football.sqlite-wal
+/basketball.sqlite
+/basketball.sqlite-journal
+/basketball.sqlite-shm
+/basketball.sqlite-wal
 /visualization/data/
 
 # Local tooling artifacts

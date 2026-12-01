@@ -115,6 +115,38 @@ for missing quarter scores, `--backfill-results` for missing outcomes, or
 If you pass a custom `--output`, the sync keeps its SQLite archive beside
 that JSON file unless you set `--db` explicitly.
 
+### Basketball game days
+
+In **Home games**, pick **Men’s basketball** or **Women’s basketball** to jump
+to an Addition Financial Arena game with parking history. **Arena** opens a
+cutaway of the court. **Watch arrivals** and **Watch exits** jump to the
+pedestrian activity when parking readings cover that part of the game day.
+Fans walk through the Knights Plaza entrance; there are no basketball
+tailgate tents. Illustrated fireworks appear above the arena after a
+confirmed UCF home win, using the estimated finish if no finish time was recorded.
+
+[UCF Athletics](https://ucfknights.com/facilities/addition-financial-arena)
+lists the venue for both the [men’s](https://ucfknights.com/sports/mens-basketball/schedule)
+and [women’s](https://ucfknights.com/sports/womens-basketball/schedule) teams.
+The arena board and inspector update from recorded scoring plays where ESPN
+provides them. If a play has a game clock but no usable wall clock, its replay
+timing is estimated, not its score. Periods with no verified play-by-play fall
+back to period-end scores. The table keeps men's halves, women's quarters, and
+overtime separate. Playback slows during play-by-play at the arena so scores
+stay readable; the speed control still applies. Period and finish times are
+labeled when estimated. The players, ball, crowds, and arena lighting are
+illustrations, not game footage or eyewitness records. Game days without
+parking data are not invented.
+
+`basketball.sqlite` stores both teams’ history separately from football and
+parking. The bundled history uses ESPN's schedules and game summaries,
+cross-checked against the venue on UCF's schedules. Refresh the active
+seasons with `python3 visualization/sync_basketball.py`, or use `--seed-only`
+to regenerate `visualization/data/basketball-games.json` without a network.
+Use `--backfill-scores` to fetch missing scoring timelines for saved games.
+Docker Compose refreshes on startup and daily in the `basketball` service;
+keep its `basketball-cache` volume alongside `football-cache` when moving hosts.
+
 ### Deploy the replay with Docker Compose
 
 Export the parking archive before deploying, or copy an existing export to
@@ -178,6 +210,7 @@ actionlint
 docker compose config --quiet
 docker build --check --target replay .
 docker build --check --target football .
+docker build --check --target basketball .
 ```
 
 ## Run the scraper

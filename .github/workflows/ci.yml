@@ -71,3 +71,4 @@ jobs:
       - run: docker compose config --quiet
       - run: docker build --check --target replay .
       - run: docker build --check --target football .
+      - run: docker build --check --target basketball .

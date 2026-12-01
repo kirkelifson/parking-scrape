@@ -190,12 +190,13 @@
       mesh.material.uniforms.power.value = power;
     }
 
-    let stadium = null, mall = null, greek = null, highway = null, board = null, incidentFocus = null, flag = null;
+    let stadium = null, arena = null, mall = null, greek = null, highway = null, board = null, incidentFocus = null, flag = null;
     let surfaceLots = null, lotIndex = -1;
     let eola = null;
     let greekWins = [], followFan = null, walkFocus = null;
     const trackpad = /mac/i.test(navigator.userAgentData?.platform || navigator.platform);
-    const focusBounds = () => focused === 'stadium' ? stadium?.bounds : focused === 'scoreboard' ? stadium?.boardBounds : focused === 'mall' ? mall :
+    const focusBounds = () => focused === 'stadium' ? stadium?.bounds : focused === 'scoreboard' ? stadium?.boardBounds :
+      focused === 'arena' ? arena?.bounds : focused === 'mall' ? mall :
       focused === 'greek' ? greek?.bounds : focused === 'highway' ? highway?.bounds :
       focused === 'greek-walk' ? walkFocus :
       focused === 'highway-incident' ? incidentFocus : focused === 'surface-lot' ? surfaceLots?.model.lots[lotIndex]?.bounds :
@@ -358,7 +359,9 @@
           box(rx, u * 0.17, rz, bw * (0.035 + rng() * 0.12), u * 0.026, u * 0.12, i % 4 ? 0x397073 : 0x569093);
         }
       }
-      for (const [id,plan] of plans) stage.add(ParkingLandscape.buildLandmark(THREE,makeBatch(),lampsAtNight,id,plan));
+      for (const [id,plan] of plans) {
+        if (id !== 'arena' || !arena) stage.add(ParkingLandscape.buildLandmark(THREE,makeBatch(),lampsAtNight,id,plan));
+      }
       for (const [i, building] of buildings.entries()) {
         if (customBuildings.has(building)) continue;
         const [x, z, envelopeW, envelopeD, bh] = building;
@@ -834,7 +837,8 @@
       walkFocus = lead ? {x:lead.x,z:lead.z,w:62,d:62,h:12,targetY:1.7} : null;
       incidentFocus = id === 'highway-incident' && crash ? {x:crash.x,z:crash.z,w:190,d:155,h:92,targetY:crash.y+23} : null;
       focused = keys.has(id) || (['stadium','scoreboard'].includes(id) && stadium) || (id === 'mall' && mall) || (id === 'greek' && greek) ||
-        (id === 'highway' && highway) || (id === 'eola' && eola) || (id === 'surface-lot' && lotIndex>=0) || incidentFocus || walkFocus ? id : null;
+        (id === 'highway' && highway) || (id === 'eola' && eola) || (id === 'arena' && arena) ||
+        (id === 'surface-lot' && lotIndex>=0) || incidentFocus || walkFocus ? id : null;
       const g = focusBounds();
       zoom = 1;
       if (focused === 'mall') { yaw = -.32; pitch = 1.10; }
@@ -845,6 +849,8 @@
       if (focused === 'surface-lot') { yaw = -.24; pitch = 1.05; zoom = 2.40; }
       if (focused === 'eola') { yaw = -.19; pitch = .92; zoom = 1.28; }
       if (focused === 'scoreboard') { yaw = .08; pitch = .43; zoom = 4.7; }
+      if (focused === 'arena') { yaw = -.79; pitch = 1.06; zoom = 1.7; }
+      arena?.setFocused(focused === 'arena');
       if (g) target.set(g.x, g.targetY ?? g.h * 0.47, g.z);
       else if (eola) target.set(ParkingEolaScene.overview.x, 34, ParkingEolaScene.overview.z);
       else target.set(cx, (top - unit * 3.2) * 0.48, cz);
@@ -872,7 +878,7 @@
       clear(stage); clear(vehicles);
       duskLights = streetPools = null;
       for (const { button } of keys.values()) button.remove();
-      stadium = null;
+      stadium = arena = null;
       mall = null;
       greek = null;
       highway = board = flag = null;
@@ -893,7 +899,7 @@
           layout.surfaceModel=ParkingSurfaceLots.create(layout.campus,layout.corridors);
           campusLayouts.set(source,layout);
         }
-        const {campus, routes: preparedRoutes, turnPockets,surfaceModel} = campusLayouts.get(source);
+        const {campus, routes: preparedRoutes, turnPockets, surfaceModel, corridors} = campusLayouts.get(source);
         if (campus.expressway) board = ParkingHighway.board;
         routes = preparedRoutes;
         // Vertically exaggerate the garages so tier silhouettes survive the low-res overview.
@@ -907,6 +913,10 @@
         if (surfaceModel.lots.length) {
           surfaceLots=ParkingSurfaceLots.build(THREE,surfaceModel,makeCar,poseCar,CAR_Y);
           vehicles.add(surfaceLots.group);
+        }
+        if (campus.landmarks.arena && typeof ParkingArena !== 'undefined') {
+          arena = ParkingArena.build(THREE, makeBatch, campus.landmarks.arena, corridors);
+          stage.add(arena.group);
         }
         buildBase(campus, entries, turnPockets);
         if (board) {
@@ -1036,7 +1046,7 @@
         yaw = wrap((yaw + sign * Math.PI / 6) / TAU) * TAU;
         invalidate();
       },
-      update(nextSamples, clock, history, football, firstSeen, wins = []) {
+      update(nextSamples, clock, history, football, firstSeen, wins = [], basketball) {
         samples = nextSamples;
         phase = wrap(football?.phase ?? 0);
         const day = Number.isFinite(clock) ? ParkingReplay.daylight(clock) : null;
@@ -1052,6 +1062,7 @@
         }
         if (streetPools) setSpill(streetPools, lighting.glow * .32);
         stadium?.game.update(football);
+        arena?.update(basketball, clock, lighting);
         greekWins = wins;
         if (greek) {
           greek.party = greek.district.update(clock, lighting.glow, greekWins);
@@ -1080,7 +1091,7 @@
       greekStatus() { return greek?.district.state; },
       debug() {
         return { renderer, scene, camera, render, focused, yaw, pitch, zoom, phase, target: target.toArray(),
-          viewHeight, routes, lighting, stadium: stadium?.game, greek, highway, eola, surfaceLots, cars: cars.filter((car) => car.state).map((car) => ({ ...car.state })),
+          viewHeight, routes, lighting, stadium: stadium?.game, arena, greek, highway, eola, surfaceLots, cars: cars.filter((car) => car.state).map((car) => ({ ...car.state })),
           parked: Object.fromEntries([...keys].map(([id, rec]) => [id, rec.parked])) };
       }
     };

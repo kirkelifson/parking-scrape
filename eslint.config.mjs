@@ -21,6 +21,7 @@ export default [
         ...globals.browser,
         module: 'readonly',
         require: 'readonly',
+        ParkingArena: 'readonly',
         ParkingDecks: 'readonly',
         ParkingEola: 'readonly',
         ParkingEolaScene: 'readonly',

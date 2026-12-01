@@ -18,6 +18,12 @@ services:
         read_only: true
         volume:
           nocopy: true
+      - type: volume
+        source: basketball-cache
+        target: /srv/replay/basketball-state
+        read_only: true
+        volume:
+          nocopy: true
     restart: unless-stopped
   football:
     build:
@@ -27,5 +33,14 @@ services:
     volumes:
       - football-cache:/state
     restart: unless-stopped
+  basketball:
+    build:
+      context: .
+      target: basketball
+    init: true
+    volumes:
+      - basketball-cache:/state
+    restart: unless-stopped
 volumes:
   football-cache:
+  basketball-cache:

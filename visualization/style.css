@@ -42,3 +42,14 @@
 .downtown-history{margin-top:10px;padding:6px 8px;border:1px solid var(--gold-line);background:var(--panel);font:10px/1.4 var(--mono);max-width:min(260px,62vw)}
 .downtown-history button{pointer-events:auto;margin-top:4px;padding:4px 6px;color:var(--gold);font:inherit;text-align:left}
 .parking-scene-label[data-unrecorded=true] .parking-scene-code{background:var(--coverage-0)!important;color:var(--ink)!important}
+.football{--game-accent:var(--gold)}
+.mens-basketball{--game-accent:#82c7f1}
+.womens-basketball{--game-accent:#e4a8e2}
+.game-rail>span{background:var(--game-accent,var(--gold))}
+.game-band.estimated{background:repeating-linear-gradient(90deg,var(--game-accent,var(--gold)) 0 4px,var(--raised) 4px 7px)}
+.game-pin.no-readings{background:var(--raised);border-color:var(--game-accent,var(--gold))}
+.game-rail>span.mens-basketball{top:2px;height:5px}
+.game-rail>span.womens-basketball{top:4px;height:3px}
+#game-legend{display:inline-flex;gap:6px}
+#game-legend::before{content:none}
+#game-legend>span{color:var(--game-accent);border-bottom:1px solid}

@@ -11,50 +11,145 @@ const ParkingStadium = (() => {
   const DAY = 24 * HOUR;
   const QUIET = {mode: 'quiet', crowd: 0, tailgate: 0, phase: 0, warmup: false};
   const recordedFinish=game=>game.final??game.linescore?.ends?.at(-1);
+  const footballFormat = {arrival:180, departure:90, duration:210, capacity:45000, fallback:.72,
+    warmup:35, fill:80, empty:55, weights:[1,2,3.4,4.4]};
+  const arenaFormat = {arrival:65, departure:45, duration:115, capacity:9400, fallback:.30,
+    warmup:22, fill:50, empty:35, weights:[1,2,3.3,4.3]};
+  const formats = {'womens-basketball':arenaFormat,
+    'mens-basketball':{...arenaFormat, duration:125, fallback:.55, weights:[1,2.3]}};
+  const isBasketball = game => Object.hasOwn(formats, game?.sport);
+  const formatFor = game => isBasketball(game) ? formats[game.sport] : footballFormat;
+  const scoringWindows = new WeakMap();
+  const gameTimings = new WeakMap();
 
-  function gameWindow(game) {
-    const kickoff = game.kickoff ?? game.scheduled;
-    if (!Number.isFinite(kickoff)) return null;
-    const end = recordedFinish(game) ?? Math.max(kickoff + 3.5 * HOUR,
-      ...(game.linescore?.ends ?? []).flatMap((t,i,ends)=>Number.isFinite(t)?[t+(ends.length-1-i)*900]:[]));
-    const halftime = game.halftime ?? [kickoff + (end-kickoff) * .45, kickoff + (end-kickoff) * .55];
-    return {arrival: kickoff - 3 * HOUR, kickoff, halftime, end, clear: end + 1.5 * HOUR};
+  function observedScoreWindows(game) {
+    if (!isBasketball(game) || !game.linescore?.scoring) return [];
+    if (!scoringWindows.has(game)) {
+      scoringWindows.set(game,game.linescore.scoring.map(plays=>{
+        const observed = row => Number.isFinite(row[3]);
+        return {first:plays?.find(observed)?.[3], last:plays?.findLast(observed)?.[3]};
+      }));
+    }
+    return scoringWindows.get(game);
   }
 
-  const periodLabel = index => index < 4 ? `Q${index+1}` : index === 4 ? 'OT' : `OT${index-3}`;
+  function gameWindow(game) {
+    if (gameTimings.has(game)) return gameTimings.get(game);
+    const kickoff = game.kickoff ?? game.scheduled;
+    if (!Number.isFinite(kickoff)) return null;
+    const format = formatFor(game), basketball = isBasketball(game);
+    const observed = observedScoreWindows(game);
+    const end = recordedFinish(game) ?? Math.max(kickoff + format.duration * 60,
+      ...(game.linescore?.ends ?? []).flatMap((t,i,ends)=>Number.isFinite(t)?[t+(ends.length-1-i)*(basketball?600:900)]:[]),
+      ...observed.flatMap(({last},i)=>Number.isFinite(last)?[last+60+(observed.length-1-i)*600]:[]));
+    const midpoint = kickoff + (end-kickoff) * .45;
+    const half = format.weights.length / 2, secondHalf = observed[half]?.first ?? end;
+    const halfEnd = game.linescore?.ends?.[half-1] ??
+      Math.min(secondHalf,Math.max(midpoint,observed[half-1]?.last ?? kickoff));
+    const halftime = game.halftime ?? (basketball ? [halfEnd, Math.max(halfEnd,Math.min(end, secondHalf, halfEnd+900))] :
+      [midpoint, kickoff + (end-kickoff) * .55]);
+    const timing = {arrival:kickoff - format.arrival * 60, kickoff, halftime, end, clear:end + format.departure * 60};
+    gameTimings.set(game,timing);
+    return timing;
+  }
+
+  function periodLabel(index, game) {
+    const regular = formatFor(game).weights.length;
+    if (index < regular) return regular === 2 ? `${index+1}H` : `Q${index+1}`;
+    return index === regular ? 'OT' : `OT${index-regular+1}`;
+  }
   const scoreTimings = new WeakMap();
+
+  function timeScoring(plays, start, end, duration) {
+    if (!plays || end < start) return null;
+    const timeline = [];
+    let leftTime = start, leftClock = duration, leftIndex = -1;
+    for (let i=0;i<=plays.length;i++) {
+      const stamp = i===plays.length ? end : plays[i][3];
+      if (!Number.isFinite(stamp) || stamp<leftTime || stamp>end) continue;
+      const remaining = i===plays.length ? 0 : plays[i][0];
+      // Interpolate only when a wall clock is absent. Scores themselves come from ESPN.
+      for (let j=leftIndex+1;j<i;j++) {
+        const [clock, home, away] = plays[j];
+        const progress = leftClock>remaining ? clamp((leftClock-clock)/(leftClock-remaining)) : (j-leftIndex)/(i-leftIndex);
+        timeline.push({time:mix(leftTime,stamp,progress), total:[home,away], estimated:true});
+      }
+      if (i<plays.length) timeline.push({time:stamp,total:plays[i].slice(1,3),estimated:false});
+      leftTime=stamp; leftClock=remaining; leftIndex=i;
+    }
+    return timeline;
+  }
+
+  function periodTimings(game, timing, half, weights) {
+    const line = game.linescore, count = line.periods.length, basketball = isBasketball(game);
+    const exact = line.periods.map((_,i)=>line.ends?.[i] ?? (i===count-1 ? game.final :
+      i===half-1 ? game.halftime?.[0] : null));
+    const anchors = exact.map((stamp,i)=>stamp ?? (basketball && i===half-1 ? timing.halftime[0] : null));
+    anchors[count-1] ??= timing.end;
+    const weight = i => i<0 ? 0 : weights[i] ?? weights.at(-1)+.25*(i-weights.length+1);
+    const bounds = [];
+    let left = -1;
+    for (let i=0;i<count;i++) {
+      if (!Number.isFinite(anchors[i])) continue;
+      const start=bounds[left]??timing.kickoff;
+      for (let j=left+1;j<=i;j++) bounds[j]=mix(start,anchors[i],(weight(j)-weight(left))/(weight(i)-weight(left)));
+      left=i;
+    }
+    const observed = observedScoreWindows(game);
+    // Inferred period boundaries cannot swallow a recorded play on either side.
+    if (observed.length) {
+      const ceilings = [];
+      let upper = timing.end;
+      for (let i=count-2;i>=0;i--) {
+        upper=Math.min(upper,anchors[i+1]??Infinity,observed[i+1]?.first??Infinity);
+        ceilings[i]=upper;
+      }
+      for (let i=0;i<count-1;i++) {
+        if (Number.isFinite(anchors[i])) continue;
+        const lower=Math.max(bounds[i-1]??timing.kickoff,observed[i]?.last??-Infinity);
+        if (lower<=ceilings[i]) bounds[i]=Math.max(lower,Math.min(bounds[i],ceilings[i]));
+      }
+    }
+    const scoring = basketball ? line.scoring?.map((plays,i)=>{
+      const start=i===half ? timing.halftime[1] : bounds[i-1]??timing.kickoff;
+      return timeScoring(plays,start,bounds[i],i<weights.length?2400/weights.length:300);
+    }) : undefined;
+    return {exact,bounds,scoring};
+  }
+
   function scoreAt(game, time) {
+    if (!game || !Number.isFinite(time)) return null;
+    const timing=gameWindow(game);
     const line=game?.linescore;
-    if (!line?.periods?.length || !Number.isFinite(time)) return null;
-    const timing=gameWindow(game), count=line.periods.length;
-    let completed=count, estimated=false, label='FINAL';
+    if (!line?.periods?.length) {
+      if (!game.completed || !game.finalScore || (timing && time < timing.end)) return null;
+      return {away:game.opponent || 'OPP', periods:[], total:game.finalScore, completed:0, label:'FINAL',
+        estimated:Boolean(timing && !Number.isFinite(recordedFinish(game)))};
+    }
+    const count=line.periods.length, weights=formatFor(game).weights, half=weights.length/2;
+    const basketball = isBasketball(game);
+    let completed=count, estimated=false, label='FINAL', playScore=null, periodOnly=false;
     if (timing && time < timing.kickoff) {
       completed=0;
       label='PREGAME';
     } else if (timing) {
-      if (!scoreTimings.has(game)) {
-        const exact=line.periods.map((_,i)=>line.ends?.[i] ?? (i===1 ? game.halftime?.[0] :
-          i===count-1 ? game.final : null));
-        const weight=i=>i<0?0:[1,2,3.4,4.4][i]??4.4+.25*(i-3);
-        const bounds=[];
-        let left=-1;
-        for(let i=0;i<count;i++) {
-          if(!Number.isFinite(exact[i]) && i<count-1) continue;
-          const start=bounds[left]??timing.kickoff, end=exact[i]??timing.end;
-          for(let j=left+1;j<=i;j++) bounds[j]=mix(start,end,(weight(j)-weight(left))/(weight(i)-weight(left)));
-          left=i;
-        }
-        scoreTimings.set(game,{exact,bounds});
-      }
-      const {exact,bounds}=scoreTimings.get(game);
+      if (!scoreTimings.has(game)) scoreTimings.set(game,periodTimings(game,timing,half,weights));
+      const {exact,bounds,scoring}=scoreTimings.get(game);
       completed=bounds.filter(end=>time>=end).length;
       estimated=completed>0&&!Number.isFinite(exact[completed-1]);
-      label=completed===count?'FINAL':time>=timing.halftime[0]&&time<timing.halftime[1]&&completed===2?'HALFTIME':
-        completed?`END ${periodLabel(completed-1)}`:'KICKOFF';
+      label=completed===count?'FINAL':time>=timing.halftime[0]&&time<timing.halftime[1]&&completed===half?'HALFTIME':
+        completed?`END ${periodLabel(completed-1,game)}`:basketball?'TIPOFF':'KICKOFF';
+      if (basketball && completed<count && label!=='HALFTIME') {
+        const active = scoring?.[completed];
+        playScore = active?.findLast(play=>play.time<=time);
+        if (playScore) estimated=playScore.estimated;
+        periodOnly = !active;
+        if (time>timing.kickoff) label=periodLabel(completed,game);
+      }
     }
     const periods=line.periods.map((points,i)=>i<completed?points:null);
-    const total=label==='PREGAME'?null:periods.reduce(([h,a],p)=>p?[h+p[0],a+p[1]]:[h,a],[0,0]);
-    return {away:line.away || 'OPP',periods,total,completed,label,estimated};
+    const total=label==='PREGAME'?null:playScore?.total??periods.reduce(([h,a],p)=>p?[h+p[0],a+p[1]]:[h,a],[0,0]);
+    return {away:line.away || 'OPP',periods,total,completed,label,estimated,periodOnly};
   }
 
   function dayGameBands(games, day) {
@@ -80,25 +175,33 @@ const ParkingStadium = (() => {
 
   function gameAt(games, time) {
     if (!Number.isFinite(time)) return QUIET;
+    let match, priority = 0, distance = Infinity;
     for (const game of games) {
       const kickoff = game.kickoff ?? game.scheduled;
       if (!Number.isFinite(kickoff) || time < kickoff - 3 * HOUR || time > kickoff + 7.5 * HOUR) continue;
-      const {arrival, halftime, end, clear} = gameWindow(game);
+      const timing = gameWindow(game);
+      const {arrival, end, clear} = timing;
+      if (time < arrival) continue;
       if (time >= clear) continue;
-      const capacity = game.attendance == null ? .72 : clamp(game.attendance / 45000);
-      const phase = (time - kickoff) / HOUR;
-      const score=scoreAt(game,time);
-      if (time < kickoff) return {game, score, mode: 'pregame', phase, warmup: time >= kickoff - 35 * 60,
-        crowd: capacity * ease((time - kickoff + 80 * 60) / (80 * 60)),
-        tailgate: capacity * ease((time - arrival) / HOUR) * (1 - .85 * ease((time - kickoff + 50 * 60) / (50 * 60)))};
-      if (time >= end) return {game, score, mode: 'postgame', phase, warmup: false, sinceFinal: time - end,
-        crowd: capacity * (1 - ease((time - end) / (55 * 60))),
-        tailgate: capacity * .28 * Math.sin(Math.PI * (time - end) / (clear - end))};
-      const half = time >= halftime[0] && time < halftime[1];
-      return {game, score, mode: half ? 'halftime' : 'play', phase, warmup: false, tailgate: capacity * .15,
-        crowd: capacity * (half ? 1 - .17 * Math.sin(Math.PI * (time - halftime[0]) / (halftime[1] - halftime[0])) : 1)};
+      const rank = time < kickoff ? 1 : time >= end ? 2 : 3;
+      const offset = Math.abs(time - kickoff);
+      if (rank < priority || (rank === priority && offset >= distance)) continue;
+      match = {game, timing}; priority = rank; distance = offset;
     }
-    return QUIET;
+    if (!match) return QUIET;
+    const {game, timing} = match, {arrival, kickoff, halftime, end, clear} = timing;
+    const format = formatFor(game), basketball = isBasketball(game);
+    const capacity = game.attendance == null ? format.fallback : clamp(game.attendance / format.capacity);
+    const state = {game, timing, score:scoreAt(game,time), phase:(time-kickoff)/HOUR, warmup:false, tailgate:0};
+    if (time < kickoff) return {...state, mode:'pregame', warmup:time >= kickoff - format.warmup * 60,
+      crowd:capacity * ease(1 + (time-kickoff)/(format.fill*60)),
+      tailgate:basketball ? 0 : capacity * ease((time-arrival)/HOUR) * (1-.85*ease(1+(time-kickoff)/3000))};
+    if (time >= end) return {...state, mode:'postgame', sinceFinal:time-end,
+      crowd:capacity * (1-ease((time-end)/(format.empty*60))),
+      tailgate:basketball ? 0 : capacity * .28 * Math.sin(Math.PI * (time-end)/(clear-end))};
+    const half = time >= halftime[0] && time < halftime[1];
+    return {...state, mode:half ? 'halftime' : 'play', tailgate:basketball ? 0 : capacity * .15,
+      crowd:capacity * (half ? 1-.17*Math.sin(Math.PI*(time-halftime[0])/(halftime[1]-halftime[0])) : 1)};
   }
 
   function playAt(phase) {
@@ -130,19 +233,22 @@ const ParkingStadium = (() => {
   }
 
   function fireworksAt(state) {
-    const game = state.game;
-    if (state.mode !== 'postgame' || game?.completed !== true || game.result !== 'win' || !Number.isFinite(game.final)) return null;
-    const seconds = state.sinceFinal, interval = 360;
-    if (!(seconds >= 0 && seconds < interval * 3)) return null;
+    const game = state.game, basketball = isBasketball(game);
+    if (state.mode !== 'postgame' || game?.completed !== true || game.result !== 'win') return null;
+    // Football requires an observed finish; the arena also uses the estimated exit window.
+    if (!basketball && !Number.isFinite(game.final)) return null;
+    const seconds = state.sinceFinal, interval = basketball ? 420 : 360;
+    if (!(seconds >= 0 && seconds < interval * (basketball ? 5 : 3))) return null;
     const bucket = Math.floor(seconds / interval);
     let seed = 2166136261;
     for (const c of String(game.id ?? game.kickoff ?? game.scheduled)) seed = Math.imul(seed ^ c.charCodeAt(0), 16777619);
     seed = seed ^ Math.imul(bucket + 1, 2654435761);
     const delay = bucket === 0 ? 0 : 12 + noise(seed + 1) * 18;
-    const progress = (seconds % interval - delay) / 330;
+    const progress = (seconds % interval - delay) / (interval - 30);
     if (progress < 0 || progress >= 1) return null;
-    // North Knightmare end zone, above the student stands rather than over the field.
-    return {seed, progress, x: mix(-21, 21, noise(seed + 2)), z: mix(-88, -76, noise(seed + 3))};
+    // The arena emitter is already above the rear roof; football uses the north end zone.
+    return {seed, progress, x: mix(-21, 21, noise(seed + 2)),
+      z: mix(basketball ? -12 : -88, basketball ? 3 : -76, noise(seed + 3))};
   }
 
   function buildFireworks(THREE, x, z) {
@@ -422,6 +528,7 @@ const ParkingStadium = (() => {
     update();
     return {group, bowl, update, players, ball, stands, scoreboard, fireworks: fireworks.mesh, tailgates: moving.length};
   }
-  return {build, playAt, gameWindow, gameAt, scoreAt, periodLabel, recordedFinish, fireworksAt, dayGameBands, archiveGameMarkers};
+  return {build, playAt, gameWindow, gameAt, scoreAt, periodLabel, recordedFinish, isBasketball,
+    fireworksAt, buildFireworks, dayGameBands, archiveGameMarkers};
 })();
 if (typeof module !== 'undefined') module.exports = ParkingStadium;
