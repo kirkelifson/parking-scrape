@@ -1,6 +1,7 @@
 # parking-scrape
 
-A ruby script that parses UCF's [parking statistics](http://secure.parking.ucf.edu/GarageCount/).
+A Ruby scraper that records [UCF garage availability](https://parking.ucf.edu/resources/garage-availability/)
+in SQLite, with a browser replay of the archive.
 
 ## Historical parking replay
 
@@ -141,26 +142,31 @@ the same checks locally with Node 24, Python 3.13, the Ruby version in
 
 ```bash
 bundle install
-for file in Gemfile *.rb; do ruby -c "$file" || exit 1; done
+for file in Gemfile *.rb test/*.rb; do ruby -c "$file" || exit 1; done
 bundle exec rubocop
+bundle exec ruby test/test_parking_scrape.rb
 npm ci --ignore-scripts
 npm run lint
 npm run check:syntax
 npm test
 python3 -m pip install ruff==0.17.6  # Use a virtual environment locally.
-ruff check --select E9,F visualization
-python3 -m compileall -q visualization
+ruff check --select E9,F visualization pg_dump_to_sqlite.py test
+python3 -m compileall -q visualization pg_dump_to_sqlite.py test
 python3 -m unittest discover -s visualization
+python3 -m unittest discover -s test
 actionlint
 docker compose config --quiet
 docker build --check --target replay .
 docker build --check --target football .
 ```
 
-## Usage
+## Run the scraper
 
-* Must have postgresql installed and running, and a browser installed.
-* Override `DB_USER`, `DB_PASSWORD`, `DB_HOST`, and `DB_NAME` as needed.
+Install Chromium and the Ruby version in `.ruby-version`. PostgreSQL is not
+needed for scraping. The default database is `parking.sqlite` beside the
+scripts; set `DB_PATH` to an absolute path for a scheduled job. Run the job
+from the checkout if it uses a `.env` file. New readings use Orlando wall time
+(`TZ=America/New_York` by default), stored without a timezone suffix.
 
 ```bash
 apt install chromium
@@ -168,19 +174,68 @@ git clone https://github.com/kirkelifson/parking-scrape.git
 cd parking-scrape
 mise install ruby@4.0.10
 mise exec ruby@4.0.10 -- ruby -S bundle install
+# For a fresh archive only; use the converted database when migrating.
 mise exec ruby@4.0.10 -- ruby -S bundle exec ruby create_database.rb
-mise exec ruby@4.0.10 -- ruby -S bundle exec ruby parking_scrape.rb
+LOG_LEVEL=debug mise exec ruby@4.0.10 -- ruby -S bundle exec ruby parking_scrape.rb
 ```
 
-Example debug output:
+Set `BROWSER_PATH` if Ferrum can't find Chromium. The scraper appends a poll
+as one transaction and exits nonzero if it can't fetch or save readings. Its
+first write enables SQLite WAL mode so later replay exports can run during
+scrapes. For backups after scraping starts, use SQLite's `.backup` command
+rather than copying just the main file while it is active.
 
-```
-% LOG_LEVEL=debug mise exec ruby@4.0.10 -- ruby -S bundle exec ruby parking_scrape.rb
-D, [2024-11-20T22:36:42.792057 #2275135] DEBUG -- : Name		Available	Total
-D, [2024-11-20T22:36:42.814712 #2275135] DEBUG -- : Garage A	1411		1647
-D, [2024-11-20T22:36:42.816934 #2275135] DEBUG -- : Garage B	1289		1289
-D, [2024-11-20T22:36:42.817739 #2275135] DEBUG -- : Garage C	498		1848
-D, [2024-11-20T22:36:42.818679 #2275135] DEBUG -- : Garage D	789		1289
-D, [2024-11-20T22:36:42.819378 #2275135] DEBUG -- : Garage H	1331		1331
-D, [2024-11-20T22:36:42.819983 #2275135] DEBUG -- : Garage I	1270		1270
-```
+### Move the PostgreSQL archive from andromeda to ares
+
+1. On **andromeda**, keep the existing PostgreSQL scraper checkout unchanged.
+   You can test the conversion while it runs: `pg_dump` takes a consistent
+   snapshot. For the **final** dump, stop scheduling the old job and let any
+   in-flight poll finish first, so readings can't land after the snapshot.
+   Run these commands from a separate copy of this checkout (or place
+   `pg_dump_to_sqlite.py` and `parking_schema.sql` together). Adjust the
+   PostgreSQL connection flags to match the old job:
+
+   ```bash
+   umask 077
+   pg_dump -h localhost -U parking -d parking --encoding=UTF8 --data-only --table=public.parking \
+     --file="$HOME/parking-final.sql"
+   python3 pg_dump_to_sqlite.py "$HOME/parking-final.sql" "$HOME/parking-cutover.sqlite"
+   ```
+
+   An existing UTF-8 `--data-only` plain dump (optionally gzipped) or a
+   `pg_dump -Fc` archive also works. Custom archives require `pg_restore` on
+   `PATH` at least as new as the tool that made the archive. Full plain SQL
+   dumps and dumps made with `--inserts` or `--column-inserts` are rejected;
+   make a fresh dump with the command above. The converter reads only
+   `public.parking`, preserves IDs, counts and timestamps, and refuses to
+   overwrite the output. Compare the final dump's reported row count with PostgreSQL's
+   `SELECT count(*) FROM public.parking;` after the old job stops. Confirm the
+   old PostgreSQL session's `SHOW TimeZone;` before setting `TZ` on ares.
+
+2. Transfer only the completed SQLite file to a new path on **ares**, not
+   over a live database. For example, if the destination doesn't exist:
+
+   ```bash
+   sha256sum "$HOME/parking-cutover.sqlite"
+   scp "$HOME/parking-cutover.sqlite" ares:parking-cutover.sqlite
+   ```
+
+3. On **ares**, install Chromium and `bundle install` as above. From the
+   checkout, confirm the checksum matches and SQLite reports `ok`. Then run
+   a single poll as the scheduled job's user. Check that the row count
+   increased and the newest timestamp matches the expected clock before
+   enabling the schedule.
+
+   ```bash
+   export DB_PATH="$HOME/parking-cutover.sqlite"
+   sha256sum "$DB_PATH"
+   sqlite3 "$DB_PATH" 'PRAGMA quick_check; SELECT count(*), max(id) FROM parking;'
+   LOG_LEVEL=info mise exec ruby@4.0.10 -- ruby -S bundle exec ruby parking_scrape.rb
+   sqlite3 "$DB_PATH" 'SELECT count(*) FROM parking; SELECT id, created_at FROM parking ORDER BY id DESC LIMIT 1;'
+   ```
+
+   Set the same `DB_PATH` in the scheduler. If the old PostgreSQL job used a
+   timezone other than Orlando, set `TZ` to that timezone so new rows follow
+   the same clock. To refresh the replay from this database, run
+   `python3 visualization/export.py --db "$DB_PATH"`. Keep the PostgreSQL dump
+   until the cutover is verified.

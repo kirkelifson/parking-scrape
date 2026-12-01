@@ -1,0 +1,7 @@
+CREATE TABLE IF NOT EXISTS parking (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    available INTEGER NOT NULL,
+    total INTEGER NOT NULL,
+    created_at TEXT
+);

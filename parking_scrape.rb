@@ -1,55 +1,63 @@
-require 'ferrum'
 require 'dotenv'
+require 'ferrum'
 require 'logger'
 require 'nokogiri'
-require 'open-uri'
-require 'pg'
-require 'debug'
+require_relative 'parking_database'
 
-USER_AGENT =
-  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 ' \
-  '(KHTML, like Gecko) Chrome/58.0.3029.110 Safari/537.36'.freeze
+# Reads garage counts from UCF's rendered availability table.
+module ParkingScrape
+  DEFAULT_URL = 'https://parking.ucf.edu/resources/garage-availability/'.freeze
+  GARAGE_ROWS = 'table#OccupancyOutput > tbody > tr'.freeze
+  COUNT_FORMAT = /\A-?(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)\z/
+  class NoReadings < StandardError; end
 
-log_level = ENV['LOG_LEVEL'] || 'warn'
-db_host = ENV.fetch('DB_HOST', 'localhost')
-db_user = ENV.fetch('DB_USER', 'parking')
-db_password = ENV.fetch('DB_PASSWORD', nil)
-db_name = ENV.fetch('DB_NAME', 'parking')
-url = ENV.fetch('URL', 'https://parking.ucf.edu/resources/garage-availability/')
+  def self.fetch_html(url)
+    browser = Ferrum::Browser.new
+    page = browser.create_page
+    page.go_to(url)
+    page.network.wait_idle(timeout: 5)
+    page.html
+  ensure
+    browser&.quit
+  end
 
-logger = Logger.new($stdout)
-logger.level = Kernel.const_get("Logger::#{log_level.upcase}")
+  def self.count(text)
+    Integer(text.delete(','), 10) if text&.match?(COUNT_FORMAT)
+  end
 
-Dotenv.load
+  def self.parse_row(row, logger)
+    cells = row.element_children.select { |cell| cell.name == 'td' }
+    name, available_text, total_text = cells.first(3).map { |cell| cell.text.strip }
+    return unless name # A header row has no data cells.
 
-browser = Ferrum::Browser.new
-page = browser.create_page
-page.headers.set({ 'User-Agent' => USER_AGENT })
-page.go_to(url)
-body = Nokogiri::HTML5(page.html)
-browser.quit
+    available = count(available_text)
+    total = count(total_text)
+    return [name, available, total] if !name.empty? && available && total
 
-rows = body.css('table > tbody > tr')
+    logger.warn "Skipping malformed garage row: #{[name, available_text, total_text].inspect}"
+    nil
+  end
 
-results = rows.map do |row|
-  row.css('td').map(&:text)
+  def self.record(html, db_path:, recorded_at:, logger:)
+    readings = Nokogiri::HTML5(html).css(GARAGE_ROWS).filter_map { |row| parse_row(row, logger) }
+    raise NoReadings, 'No garage readings in the UCF parking table' if readings.empty?
+
+    readings.each { |name, available, total| logger.debug "#{name}\t#{available}\t#{total}" }
+    ParkingDatabase.append(db_path, readings, recorded_at: recorded_at)
+    logger.info "Recorded #{readings.length} garage readings"
+  end
 end
 
-logger.debug "Name\t\tAvailable\tTotal"
-
-begin
-  con = PG.connect host: db_host, user: db_user, password: db_password, dbname: db_name
-  results.each do |name, avail, total, _|
-    logger.debug "#{name}\t#{avail}\t\t#{total}"
-    sql = "
-      INSERT INTO
-        parking(name, available, total, created_at)
-      VALUES('#{name}', '#{avail}', '#{total}', current_timestamp)
-    "
-    con.exec(sql)
+if $PROGRAM_NAME == __FILE__
+  logger = Logger.new($stdout)
+  begin
+    Dotenv.load
+    logger.level = ENV.fetch('LOG_LEVEL', 'warn')
+    ENV['TZ'] ||= 'America/New_York'
+    html = ParkingScrape.fetch_html(ENV.fetch('URL', ParkingScrape::DEFAULT_URL))
+    ParkingScrape.record(html, db_path: ParkingDatabase.path, recorded_at: Time.now, logger: logger)
+  rescue ArgumentError, Ferrum::Error, ParkingScrape::NoReadings, SQLite3::Exception, SystemCallError => e
+    logger.error e.message
+    exit 1
   end
-rescue PG::Error => e
-  logger.warn e.message
-ensure
-  con&.close
 end

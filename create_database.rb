@@ -1,27 +1,13 @@
-require 'pg'
 require 'dotenv'
-
-db_name = ENV.fetch('DB_NAME', 'parking')
-db_user = ENV.fetch('DB_USER', 'parking')
-db_password = ENV.fetch('DB_PASSWORD', nil)
+require_relative 'parking_database'
 
 Dotenv.load
 
 begin
-  con = PG.connect host: 'localhost', dbname: db_name, user: db_user, password: db_password
-  sql = "
-  CREATE TABLE
-    parking(
-      id serial primary key,
-      name varchar(40) not null,
-      available integer not null,
-      total integer not null,
-      created_at timestamp
-    )
-  "
-  con.exec(sql)
-rescue PG::Error => e
-  puts e.message
-ensure
-  con&.close
+  path = ParkingDatabase.path
+  ParkingDatabase.create(path)
+  puts "SQLite parking database ready at #{path}"
+rescue SQLite3::Exception, SystemCallError => e
+  warn e.message
+  exit 1
 end
