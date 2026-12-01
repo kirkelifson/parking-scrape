@@ -12,7 +12,7 @@
     const reportConsoleError = console.error;
     console.error = (...args) => { window.__errlog.push(args.map(String).join(' ')); reportConsoleError(...args); };
   </script>
-  <link rel="stylesheet" href="style.css?v=15">
+  <link rel="stylesheet" href="style.css?v=16">
   <script defer src="vendor/three.min.js?v=1"></script>
   <script defer src="campus-detail.js?v=2"></script>
   <script defer src="downtown-detail.js?v=1"></script>
@@ -36,7 +36,23 @@
 </head>
 <body>
   <header class="masthead">
-    <div class="identity"><span class="mark" aria-hidden="true">P</span><div><p class="eyebrow">UNIVERSITY OF CENTRAL FLORIDA</p><h1>Parking Replay</h1></div></div>
+    <div class="identity">
+      <svg class="citronaut-mark" viewBox="0 0 24 24" shape-rendering="crispEdges" aria-hidden="true" focusable="false">
+        <path fill="#97a8a4" d="M9 20h3v2h-1v1H7v-1h2zm6 0h3v2h2v1h-5z"/>
+        <path fill="#d3ebe4" d="M4 13h3v3H6v1H3v-3h1zm16 3h2v1h1v2h-3v-1h-1v-1h1z"/>
+        <path fill="#bd4d20" d="M9 12h8v1h2v2h1v4h-1v1h-2v1H9v-1H7v-2H6v-3h1v-2h2z"/>
+        <path fill="#ff8c32" d="M9 12h8v1h2v5h-1v1h-2v1H9v-1H7v-2H6v-2h1v-2h2z"/>
+        <path fill="#ffbb59" d="M8 14h3v1H9v1H8z"/>
+        <path fill="#d26227" d="M14 17h1v1h-1zm3-2h1v1h-1zm-1 4h1v1h-1z"/>
+        <path fill="#a3c6b9" d="M10 1h7v1h2v1h1v2h1v4h-1v2h-2v1h-7v-1H9v-2H8V4h1V2h1z"/>
+        <path fill="#f2f7dd" d="M10 2h7v1h2v1h1v1h-8v5h-1v1h-1V9H9V4h1z"/>
+        <path fill="#6f9e57" d="M12 1h5v1h2v1h1v1h-5v1h-3z"/>
+        <path fill="#ffd376" d="M15 5h5v2h1v2h-1v1h-2v1h-5V7h1V6h1z"/>
+        <path fill="#4f301d" d="M15 6h1v2h-1zm3 0h1v2h-1zm-2 3h3v1h-3z"/>
+        <path fill="#8cbb5f" d="M8 11h4v1h3v-1h4v1h-1v1h-3v1h-3v-1H9v-1H8z"/>
+      </svg>
+      <h1>UCF</h1>
+    </div>
     <nav class="campuses" aria-label="Campus">
       <button type="button" data-campus="main" aria-pressed="true">Main campus</button>
       <button type="button" data-campus="downtown" aria-pressed="false" aria-describedby="downtown-start-note" disabled>Downtown</button>
