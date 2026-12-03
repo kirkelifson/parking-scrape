@@ -78,6 +78,35 @@
     }};
   }
 
+  function buildWalkSignals(THREE, crossings) {
+    const group=new THREE.Group(), posts=batch(THREE);
+    group.name='Pedestrian crossing signals';
+    const records=crossings.map(crossing=>{
+      const stop=batch(THREE), go=batch(THREE);
+      const {a,b,posts:curbPosts}=crossing, yaw=Math.atan2(b[0]-a[0],b[1]-a[1]);
+      for (const [px,pz] of curbPosts.filter(Boolean)) {
+        posts.box(px,.075,pz,.28,3.1,.28,0x9baba0);
+        posts.box(px,2.73,pz,.88,.97,.51,0x25312e,yaw);
+        stop.box(px,2.99,pz,.62,.44,.57,0xff684a,yaw);
+        go.box(px,2.99,pz,.62,.44,.57,0xe4ffda,yaw);
+        // Repeat the lit color on the hood so it reads from the map camera.
+        stop.box(px,3.70,pz,.70,.10,.56,0xff684a,yaw);
+        go.box(px,3.70,pz,.70,.10,.56,0xe4ffda,yaw);
+      }
+      const wait=stop.mesh(), walk=go.mesh();
+      wait.name=`Wait · ${crossing.id}`; walk.name=`Walk · ${crossing.id}`;
+      wait.visible=true; walk.visible=false;
+      group.add(wait,walk);
+      return {crossing,wait,walk};
+    });
+    if (records.length) group.add(posts.mesh());
+    return {group,records,update(hasWalk) {
+      for(const {crossing,wait,walk} of records) {
+        walk.visible=hasWalk(crossing); wait.visible=!walk.visible;
+      }
+    }};
+  }
+
   const scaleColor = (c, s) =>
     (Math.min(255, ((c >> 16) & 255) * s) << 16) |
     (Math.min(255, ((c >> 8) & 255) * s) << 8) | Math.min(255, (c & 255) * s);
@@ -362,12 +391,13 @@
     let stadium = null, arena = null, mall = null, greek = null, highway = null, board = null, incidentFocus = null, flag = null;
     let surfaceLots = null, lotIndex = -1, streetSignals = null;
     let engineeringCenter = null;
-    let eola = null;
+    let eola = null, campusWalk = null, walkSignals = null, walkClock, kayakers = null;
     let greekWins = [], followFan = null, walkFocus = null;
     const trackpad = /mac/i.test(navigator.userAgentData?.platform || navigator.platform);
     const focusBounds = () => focused === 'stadium' ? stadium?.bounds : focused === 'scoreboard' ? stadium?.boardBounds :
       focused === 'hec' ? engineeringCenter?.bounds :
-      focused === 'arena' ? arena?.bounds : focused === 'mall' ? mall :
+      focused === 'arena' ? arena?.bounds : focused === 'mall' ? mall : focused === 'union' ? campusWalk?.bounds :
+      focused === 'boardwalk' ? {x:44,z:15,w:198,d:140,h:22,targetY:3} :
       focused === 'greek' ? greek?.bounds : focused === 'highway' ? highway?.bounds :
       focused === 'greek-walk' ? walkFocus :
       focused === 'highway-incident' ? incidentFocus : focused === 'surface-lot' ? surfaceLots?.model.lots[lotIndex]?.bounds :
@@ -428,12 +458,22 @@
       const boardwalkArt = detail ? makeBatch() : null;
       const lots = surfaceLots?.model.lots ?? [];
       const activeLots = new Set(lots.map(lot=>lot.polygon));
-      const landscape = detailArt ? ParkingLandscape.draw(THREE, detailArt, detail, campus.size, [cx,cz], activeLots, undefined, boardwalkArt) : null;
+      const landscape = detailArt ? ParkingLandscape.draw(THREE, detailArt, detail, campus.size, [cx,cz], activeLots, campusWalk?.model.routes, boardwalkArt) : null;
       if (detailArt) {
+        campusWalk?.setDeckHeight(landscape.deckHeight);
         const decks=boardwalkArt.mesh();
         decks.name='Student Union · Cypress Dome boardwalks';
         stage.add(decks);
         for(const lot of lots) ParkingSurfaceLots.draw(detailArt,lot,campus.size,[cx,cz]);
+        // Paddlers claim the largest mapped lake (Lake Claire) when the sun is up.
+        const lakes=detail.water.filter(([kind])=>kind==='lake').map(([,polygon])=>{
+          const xs=polygon.map(p=>p[0]), zs=polygon.map(p=>p[1]);
+          return {polygon, area:(Math.max(...xs)-Math.min(...xs))*(Math.max(...zs)-Math.min(...zs))};
+        }).sort((a,b)=>b.area-a.area);
+        if (typeof ParkingLakeClaire !== 'undefined' && lakes.length) {
+          kayakers=ParkingLakeClaire.build(THREE,makeBatch,lakes[0].polygon);
+          stage.add(kayakers.group);
+        }
         const mesh = detailArt.mesh();
         mesh.name = 'Mapped landscape · Memory Mall and Main Campus';
         flag = landscape.flag;
@@ -549,7 +589,7 @@
       }
       for (const [id,plan] of plans) {
         if (id !== 'arena' || !arena)
-          stage.add(ParkingLandscape.buildLandmark(THREE,makeBatch(),lampsAtNight,id,plan));
+          stage.add(ParkingLandscape.buildLandmark(THREE,makeBatch(),lampsAtNight,id,plan,campusWalk?.model.doors(id)));
       }
       if (campus.contextBuildings.length) {
         const buildingArt = makeBatch(), downtown=Boolean(campus.eola);
@@ -560,7 +600,7 @@
         }
         const context = hec ? campus.contextBuildings.filter(plan => plan !== hec) : campus.contextBuildings;
         const panes=ParkingLandscape.drawBuildings(THREE,buildingArt,lampsAtNight,context,
-          {downtown,academic:Boolean(detail)});
+          {downtown,academic:Boolean(detail),doors:campusWalk?.model.doors});
         if (hec) panes.push(...engineeringCenter.panes);
         const mesh=buildingArt.mesh();
         mesh.name=campus.eola ? 'Mapped Downtown buildings' : 'Mapped Main Campus buildings';
@@ -1064,8 +1104,8 @@
       walkFocus = lead ? {x:lead.x,z:lead.z,w:62,d:62,h:12,targetY:1.7} : null;
       incidentFocus = id === 'highway-incident' && crash ? {x:crash.x,z:crash.z,w:190,d:155,h:92,targetY:crash.y+23} : null;
       focused = keys.has(id) || (['stadium','scoreboard'].includes(id) && stadium) || (id === 'mall' && mall) || (id === 'greek' && greek) ||
-        (id === 'highway' && highway) || (id === 'eola' && eola) || (id === 'arena' && arena) ||
-        (id === 'hec' && engineeringCenter) ||
+        (id === 'highway' && highway) || (id === 'eola' && eola) || (id === 'arena' && arena) || (id === 'union' && campusWalk) ||
+        (id === 'hec' && engineeringCenter) || (id === 'boardwalk' && campusWalk) ||
         (id === 'surface-lot' && lotIndex>=0) || incidentFocus || walkFocus ? id : null;
       const g = focusBounds();
       zoom = 1;
@@ -1076,6 +1116,8 @@
         zoom = 1.26;
       }
       if (focused === 'mall') { yaw = -.32; pitch = 1.10; }
+      if (focused === 'union') { yaw = -.32; pitch = .83; zoom = 2.0; }
+      if (focused === 'boardwalk') { yaw = -.48; pitch = .98; zoom = 2.15; }
       if (focused === 'hec') { yaw = g.yaw; pitch = .45; }
       if (focused === 'greek') { yaw = .55; pitch = .88; zoom = 1.39; }
       if (focused === 'greek-walk') { yaw = .37; pitch = .94; zoom = 2.5; }
@@ -1117,7 +1159,8 @@
       mall = null;
       greek = null;
       highway = board = flag = null;
-      eola = null;
+      eola = campusWalk = walkSignals = kayakers = null;
+      walkClock = undefined;
       surfaceLots = null;
       streetSignals = null;
       lotIndex = -1;
@@ -1142,12 +1185,14 @@
         [cx, cz] = worldCenter(campus, entries);
         const signals = ParkingTraffic.signalApproaches(campus,routes);
         if (signals.length) {
-          streetSignals = buildStreetSignals(THREE,signals,ParkingTraffic.signalPhase);
+          streetSignals = buildStreetSignals(THREE,signals,(approach,clock)=>
+            campusWalk?.walk.isProtected(approach.site) ? 'red' : ParkingTraffic.signalPhase(approach,clock));
           stage.add(streetSignals.group);
         }
         journeys = ParkingTraffic.createJourneys(routes, {
           signals,
-          crossingBlocked: (pose,clock)=>surfaceModel.blocksTraffic(pose,clock) ||
+          crossingRequested: pose=>campusWalk?.walk.blocksDeparture(pose),
+          crossingBlocked: (pose,clock)=>campusWalk?.walk.blocksTraffic(pose) || surfaceModel.blocksTraffic(pose,clock) ||
             greek?.district.walk.blocksTraffic(greekWins,pose,clock),
         });
         top = Math.max(unit * 3, ...entries.map(([, g]) => g.h + unit), ...(campus.buildings || []).map((b) => b[4] + unit));
@@ -1159,6 +1204,13 @@
         if (campus.landmarks.arena && typeof ParkingArena !== 'undefined') {
           arena = ParkingArena.build(THREE, makeBatch, campus.landmarks.arena, corridors);
           stage.add(arena.group);
+        }
+        if (campus.detail) {
+          const sidewalks=[...corridors,...surfaceModel.lots.flatMap(lot=>lot.driveAreas.map(area=>({area,kind:'lot'})))];
+          campusWalk=ParkingCampusWalk.build(THREE,campus,ParkingSchoolCalendar.termAt,ParkingCampusMascots,{corridors:sidewalks,signals,
+            acceptCrossing: crossing=>surfaceModel.crossingClear(crossing.blocks)});
+          walkSignals=buildWalkSignals(THREE,campusWalk.model.crossings);
+          stage.add(campusWalk.group,walkSignals.group);
         }
         buildBase(campus, entries, turnPockets);
         if (board) {
@@ -1290,7 +1342,7 @@
         yaw = wrap((yaw + sign * Math.PI / 6) / TAU) * TAU;
         invalidate();
       },
-      update(nextSamples, clock, history, football, firstSeen, wins = [], basketball) {
+      update(nextSamples, clock, history, football, firstSeen, wins = [], basketball, walkElapsed, resetWalk) {
         samples = nextSamples;
         phase = wrap(football?.phase ?? 0);
         const day = Number.isFinite(clock) ? ParkingReplay.daylight(clock) : null;
@@ -1319,13 +1371,25 @@
         }
         updateParkedCars();
         updateGarageGlows(clock, firstSeen);
+        if (resetWalk || history) campusWalk?.walk.reset();
         if (history) {
           journeys?.reset();
           for (const [time, readings] of history) journeys?.add(time, readings);
         }
         if (Number.isFinite(clock)) journeys?.add(Math.floor(clock / ParkingReplay.SLOT) * ParkingReplay.SLOT, samples);
+        if (campusWalk) {
+          const clear=new Map();
+          campusWalk.update(clock,lighting.light,walkElapsed,resetWalk,crossing=>{
+            if (!ParkingTraffic.pedestrianWindow(crossing.signal,walkClock,clock)) return false;
+            if (!clear.has(crossing)) clear.set(crossing,journeys.crossingClear(crossing.blocks,clock));
+            return clear.get(crossing);
+          });
+          walkClock=clock;
+          walkSignals.update(campusWalk.walk.hasWalk);
+        }
         const expressway = highway?.update(clock, lighting.glow);
         eola?.update(clock,lighting.glow);
+        kayakers?.update(clock,lighting.light);
         surfaceLots?.update(clock,samples);
         streetSignals?.update(clock);
         traffic(clock); invalidate();
@@ -1337,7 +1401,7 @@
       greekStatus() { return greek?.district.state; },
       debug() {
         return { renderer, scene, camera, render, focused, yaw, pitch, zoom, phase, target: target.toArray(),
-          viewHeight, routes, lighting, stadium: stadium?.game, arena, greek, highway, eola, surfaceLots, streetSignals,
+          viewHeight, routes, lighting, stadium: stadium?.game, arena, greek, highway, eola, surfaceLots, streetSignals, campusWalk, walkSignals,
           cars: streetCars.map(car => ({...car})),
           parked: Object.fromEntries([...keys].map(([id, rec]) => [id, rec.parked])) };
       }

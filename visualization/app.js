@@ -43,13 +43,13 @@
 
   function time() { return frames?.[frame]?.[0]; }
   function ready() { return time() !== undefined; }
-  function updateScene(rebuildTraffic = false) {
+  function updateScene(rebuildTraffic = false, walkElapsed = 0, resetWalk = rebuildTraffic) {
     const recorded = ready() ? time() + phase * SLOT : undefined;
     const history = rebuildTraffic ? recentTraffic() : undefined;
     football = ParkingStadium.gameAt(footballGames, recorded);
     if (arenaWalk && !(recorded >= arenaWalk.start && recorded < arenaWalk.end)) arenaWalk = null;
     basketball = ParkingStadium.gameAt(arenaWalk ? [arenaWalk.game] : basketballGames, recorded);
-    const expressway = scene?.update(samples, recorded, history, football, manifest?.firstSeen, greekWins, basketball);
+    const expressway = scene?.update(samples, recorded, history, football, manifest?.firstSeen, greekWins, basketball, walkElapsed, resetWalk);
     $('highway-note').hidden = !expressway?.status || recorded === undefined;
     $('focus-incident').hidden = !expressway?.event;
     if (expressway && $('highway-detail').textContent !== expressway.status) $('highway-detail').textContent = expressway.status;
@@ -265,7 +265,7 @@
     }
     return monthsCache.get(i);
   }
-  function selectFrame(i, data, j, nextPhase = 0, preferredCampus = campus) {
+  function selectFrame(i, data, j, nextPhase = 0, preferredCampus = campus, automatic = false, walkElapsed = 0) {
     const previous = time();
     month = i; frames = data; frame = j; phase = nextPhase;
     const [t, ...items] = frames[frame];
@@ -281,7 +281,8 @@
     else {
       refreshDay(t);
       refreshReadings();
-      updateScene(previous !== t - SLOT);
+      const discontinuous = previous !== t - SLOT;
+      updateScene(discontinuous, automatic && !discontinuous ? walkElapsed : 0, discontinuous || !automatic);
     }
     refreshControls();
     if (j > frames.length - 4 && canStep(1) && i + 1 < manifest.months.length) getMonth(i + 1).catch(() => {});
@@ -410,7 +411,7 @@
     } finally { if (token === requestId) pending = false; }
   }
 
-  async function step(direction, automatic = false, carry = 0) {
+  async function step(direction, automatic = false, carry = 0, walkElapsed = 0) {
     if (!ready() || (pending && automatic)) return;
     const token = ++requestId;
     if (!canStep(direction)) { pending = false; setPlaying(false); return; }
@@ -427,7 +428,7 @@
       const jump = advance(origin, data[j][0]);
       if (jump.skipped) noteJump(jump.skipped);
       const last = j === data.length - 1 && i === manifest.months.length - 1;
-      selectFrame(i, data, j, jump.skipped || last ? 0 : carry);
+      selectFrame(i, data, j, jump.skipped || last ? 0 : carry, campus, automatic, walkElapsed);
       $('load-message').hidden = true;
     } catch (error) {
       if (token === requestId) showError(error);
@@ -518,6 +519,8 @@
     $('campus-index').textContent = `CAMPUS ${index} / 02`;
     $('campus-title').textContent = title;
     $('focus-mall').hidden = key !== 'main';
+    $('focus-union').hidden = key !== 'main';
+    $('focus-boardwalk').hidden = key !== 'main';
     $('focus-hec').hidden = key !== 'main';
     $('focus-arena').hidden = key !== 'main';
     $('focus-greek').hidden = key !== 'main';
@@ -588,6 +591,7 @@
 
   function tick(now) {
     const previousPhase = phase, previousTime = time();
+    let walkElapsed = 0;
     if (playing && lastTick && !pending) {
       if (!canStep(1)) setPlaying(false);
       else {
@@ -596,10 +600,12 @@
         const clock = previousTime+phase*SLOT;
         const crashPace = campus==='downtown' && scene ? ParkingHighway.incidentPace(clock) : 1;
         const elapsed = now - lastTick;
+        walkElapsed = Math.min(250, elapsed) / 1000;
         const progress = frameProgress(phase, elapsed, Number($('speed').value) / (scorePace * crashPace));
         if (progress.advance) {
           phase = .999;
-          void step(1, true, progress.phase);
+          void step(1, true, progress.phase, walkElapsed);
+          walkElapsed = 0;
         } else phase = progress.phase;
       }
     }
@@ -608,7 +614,7 @@
       const label = canStep(1) ? '15 MIN / FRAME · OUTAGES AUTO-SKIPPED' : 'END OF ARCHIVE';
       if (status.textContent !== label) statusMessage(label);
     }
-    if (phase !== previousPhase && time() === previousTime) updateScene();
+    if (phase !== previousPhase && time() === previousTime) updateScene(false, walkElapsed);
     scene?.animateIncident(now);
     requestAnimationFrame(tick);
   }
@@ -631,6 +637,12 @@
     $('zoom-in').addEventListener('click', () => scene?.zoomBy(1.28));
     $('zoom-out').addEventListener('click', () => scene?.zoomBy(1 / 1.28));
     $('focus-mall').addEventListener('click', () => { focusGarage(null); scene?.focus('mall'); });
+    $('focus-union').addEventListener('click', event => {
+      event.currentTarget.blur(); focusGarage(null); gameVenue = null; scene?.focus('union'); updateScene();
+    });
+    $('focus-boardwalk').addEventListener('click', event => {
+      event.currentTarget.blur(); focusGarage(null); gameVenue = null; scene?.focus('boardwalk'); updateScene();
+    });
     $('focus-hec').addEventListener('click', event => {
       event.currentTarget.blur(); focusGarage(null); gameVenue = null; scene?.focus('hec'); updateScene();
     });
