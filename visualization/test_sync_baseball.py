@@ -2,6 +2,7 @@ from collections import Counter
 from datetime import date, datetime, timezone
 import json
 from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
@@ -9,6 +10,23 @@ import sync_baseball as baseball
 
 
 class ArchiveTests(unittest.TestCase):
+    def test_single_season_import_preserves_other_archived_seasons(self):
+        with TemporaryDirectory() as root:
+            out = Path(root) / 'games.json'
+            old = {'id': 'old', 'day': 0, 'source': 'https://ucfknights.com/boxscore/1'}
+            new = {'id': 'new', 'day': 1, 'source': 'https://ucfknights.com/boxscore/2'}
+            out.write_text(json.dumps({'seasons': {'2025': [old]}}))
+            with patch.object(baseball, 'which', return_value=True), \
+                    patch.object(baseball, 'fetch', side_effect=[b'', b'{"requestedSeason":{"year":2026},"events":[]}']) as fetch, \
+                    patch.object(baseball, 'schedule_rows', return_value=[baseball.ScheduledGame(
+                        '2', date(2026, 2, 14), None, 'Siena', [3, 0], 'win', new['source'])]), \
+                    patch.object(baseball, 'import_game', return_value=new), \
+                    patch.object(baseball, 'verify_home_totals'):
+                baseball.main(['--from-year', '2026', '--through-year', '2026',
+                               '--cache-dir', root, '--output', str(out)])
+            self.assertEqual(fetch.call_count, 2)
+            self.assertEqual(json.loads(out.read_text())['seasons'], {'2025': [old], '2026': [new]})
+
     def test_official_home_filter_does_not_treat_city_as_a_modern_venue(self):
         self.assertTrue(baseball.park_candidate('Orlando, Fla. / John Euliano Park', 2025))
         self.assertTrue(baseball.park_candidate('Orlando, Fla.', 2018))

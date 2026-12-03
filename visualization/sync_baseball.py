@@ -23,7 +23,7 @@ UCF = 'https://ucfknights.com'
 SCHEDULE = UCF + '/sports/baseball/schedule/season/{year}'
 ESPN = 'https://site.api.espn.com/apis/site/v2/sports/baseball/college-baseball'
 ORLANDO = ZoneInfo('America/New_York')
-FIRST_YEAR, LAST_YEAR = 2017, 2026
+FIRST_YEAR = 2017
 OUTPUT = Path(__file__).with_name('baseball-games.json')
 
 # The migrated schedule repeats the opening time (or adds one minute) for
@@ -357,22 +357,26 @@ def verify_home_totals(html, year, rows):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__,
                                      epilog='Requires Poppler pdftotext and curl (for live ESPN requests).')
-    parser.add_argument('--from-year', type=int, default=FIRST_YEAR)
-    parser.add_argument('--through-year', type=int, default=LAST_YEAR)
+    parser.add_argument('--from-year', type=int, help='first season to import (defaults to the latest completed season)')
+    parser.add_argument('--through-year', type=int, help='last season to import (defaults to --from-year)')
     parser.add_argument('--output', type=Path, default=OUTPUT)
     parser.add_argument('--cache-dir', type=Path, required=True, help='raw source cache; use a fresh directory to refresh')
     parser.add_argument('--offline', action='store_true', help='rebuild from an already downloaded source cache')
     args = parser.parse_args(argv)
-    if not FIRST_YEAR <= args.from_year <= args.through_year <= LAST_YEAR:
-        parser.error(f'choose a completed season range within {FIRST_YEAR}–{LAST_YEAR}')
+    today = datetime.now(ORLANDO).date()
+    latest = today.year - (today.month < 7)
+    first = args.from_year if args.from_year is not None else (args.through_year or latest)
+    last = args.through_year if args.through_year is not None else first
+    if not FIRST_YEAR <= first <= last <= latest:
+        parser.error(f'choose a completed season range within {FIRST_YEAR}–{latest}')
     if not which('pdftotext'):
         parser.error('pdftotext (Poppler) is required')
     if not args.offline and not which('curl'):
         parser.error('curl is required to fetch ESPN schedule data')
     args.cache_dir.mkdir(parents=True, exist_ok=True)
-    seasons = {}
-    seen = set()
-    for year in range(args.from_year, args.through_year + 1):
+    seasons = json.loads(args.output.read_text(encoding='utf-8'))['seasons'] if args.output.exists() else {}
+    seen = {game['id'] for key, games in seasons.items() if not first <= int(key) <= last for game in games}
+    for year in range(first, last + 1):
         html = fetch(SCHEDULE.format(year=year), args.cache_dir / f'{year}.html', args.offline).decode()
         url = f'{ESPN}/teams/160/schedule?season={year}'
         espn = json.loads(fetch(url, args.cache_dir / f'espn-team-{year}.json', args.offline))
@@ -385,6 +389,9 @@ def main(argv=None):
             games = [row for row in pool.map(lambda g: import_game(g, espn['events'], args.cache_dir, args.offline),
                                              candidates) if row is not None]
         verify_home_totals(html, year, games)
+        old_sources = {game['source'] for game in seasons.get(str(year), [])}
+        if old_sources - {game['source'] for game in games}:
+            raise ValueError(f'{year}: import would remove previously archived games')
         for row in games:
             if row['id'] in seen:
                 raise ValueError(f'{year}: duplicate archive game ID {row["id"]}')
@@ -395,7 +402,7 @@ def main(argv=None):
               f'{sum(g["id"].isdecimal() for g in games)} ESPN IDs, {sum("kickoff" in g for g in games)} first pitches')
     args.output.parent.mkdir(parents=True, exist_ok=True)
     with NamedTemporaryFile('w', dir=args.output.parent, delete=False, encoding='utf-8') as tmp:
-        json.dump({'seasons': seasons}, tmp, ensure_ascii=False, separators=(',', ':'))
+        json.dump({'seasons': dict(sorted(seasons.items()))}, tmp, ensure_ascii=False, separators=(',', ':'))
         tmp.write('\n')
     Path(tmp.name).chmod(0o644)
     Path(tmp.name).replace(args.output)
