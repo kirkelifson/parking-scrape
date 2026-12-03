@@ -17,6 +17,12 @@ test('daily game bands show exact kickoff and finish, clip at midnight, and flag
   assert.deepEqual(dayGameBands([game],259200),[]);
 });
 
+test('the game rail uses the selected sport timing instead of football defaults', () => {
+  const game={day:86400,scheduled:90000};
+  const [band]=dayGameBands([game],86400,{gameWindow:()=>({kickoff:90000,end:93600}),recordedFinish:()=>93600});
+  assert.deepEqual([band.start,band.end,band.estimated],[90000,93600,false]);
+});
+
 test('archive football markers follow the calendar and do not imply parking coverage', () => {
   const games=[{day:0},{day:86400,scheduled:null},{day:172800},{day:259200},{day:345600}];
   const markers=archiveGameMarkers(games,86400,3,[96,0,12]);

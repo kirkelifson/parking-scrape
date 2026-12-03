@@ -13,7 +13,7 @@
 .timelines{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 clamp(18px,3vw,44px)}.track.day-track canvas{background:#384039}.day-track input{margin:0 calc((100% - 8px)/192);position:relative;appearance:none;width:100%;height:18px;cursor:ew-resize;background:transparent;touch-action:pan-y}.day-track input::-webkit-slider-thumb{appearance:none;width:8px;height:18px;border:1px solid #111913;background:#fff0bc;box-shadow:0 0 0 1px #c29852}.day-track input::-moz-range-thumb{width:8px;height:18px;border:1px solid #111913;border-radius:0;background:#fff0bc}.day-ticks span:nth-child(1){left:0;transform:none}.day-ticks span:nth-child(2){left:25%}.day-ticks span:nth-child(3){left:50%}.day-ticks span:nth-child(4){left:75%}.day-ticks span:nth-child(5){left:100%;transform:translateX(-100%)}
 @media(max-width:680px){.timelines{grid-template-columns:minmax(0,1fr)}.playbar{flex-wrap:wrap}}
 .game-rail{position:relative;height:7px;margin:4px 4px -3px;background:var(--raised)}.game-rail>span{position:absolute;top:0;height:100%}.game-band,.game-pin{background:var(--gold)}.game-band.estimated{background:repeating-linear-gradient(90deg,var(--gold) 0 4px,var(--gold-line) 4px 7px)}.game-pin,.game-kickoff{width:3px;transform:translateX(-50%)}.game-pin.no-readings{background:var(--gold-line);border-top:2px solid var(--gold)}.game-kickoff{width:2px;background:var(--gold-light)}.game-caption{margin:5px 4px 0;color:var(--gold-light);font:10px/1.3 var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#game-legend{color:var(--gold-light);white-space:nowrap}#game-legend::before{content:'';display:inline-block;width:3px;height:8px;margin:0 4px 0 1px;background:var(--gold)}.timeline-head .legend{flex-wrap:wrap;justify-content:flex-end}
-.game-picker:not([hidden]){display:flex;align-items:center;gap:6px;color:var(--muted);font:10px var(--mono);white-space:nowrap}.game-picker select{color:var(--ink);padding:6px;min-height:33px;width:clamp(116px,13vw,160px)}@media(max-width:800px){.game-picker>span{display:none}}
+.game-picker:not([hidden]){display:flex;align-items:center;gap:6px;font:11px var(--mono)}.game-picker select{color:var(--ink);padding:6px;min-height:33px;min-width:0}.game-picker #games{width:clamp(132px,17vw,216px)}
 .game-score{width:100%;margin:6px 0;border-collapse:collapse;text-align:right;font-variant-numeric:tabular-nums}.game-score caption{text-align:left;font-weight:700;text-transform:uppercase;margin-bottom:1px}.game-score :is(td,th){padding:2px 3px;border-bottom:1px solid #5a5036}.game-score th:first-child{text-align:left}.game-score thead{color:#d6c4a2}.game-score td:last-child{font-weight:700;color:#fff0cd}
 #game-note{margin-bottom:12px}.game-actions{display:flex;gap:4px 10px;justify-content:space-between;align-items:center;flex-wrap:wrap;margin-top:6px}.game-actions button{padding:3px 5px;font:inherit;color:var(--gold);border-color:#99743c}
 .masthead{min-height:78px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:18px;padding:12px clamp(16px,2.4vw,36px);background:#131d18}.identity{display:flex;align-items:center;gap:13px}.citronaut-mark{display:block;width:48px;height:48px;flex:none}.identity h1{font-size:clamp(21px,2.45vw,29px);line-height:1.12;letter-spacing:-.045em}.campuses{display:flex;gap:4px}.campuses button{padding:8px 15px;white-space:nowrap;background:transparent;border-color:transparent;color:var(--muted);font-weight:650}.campuses [aria-pressed=true]{background:#332d1c;border-color:#72582f;color:var(--gold)}.archive{text-align:right;display:grid;gap:3px}.archive>span:last-child{font:11px var(--mono);white-space:nowrap}
@@ -49,11 +49,17 @@
 .football{--game-accent:var(--gold)}
 .mens-basketball{--game-accent:#82c7f1}
 .womens-basketball{--game-accent:#e4a8e2}
+.mens-baseball{--game-accent:#a9d995}
+.game-score-scroll{overflow-x:auto}
+.game-totals:not([hidden]){display:grid;margin-top:7px;border-block:1px solid var(--gold-line);padding:4px 0;font-variant-numeric:tabular-nums}
+.game-totals>div{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:1px 4px;font-size:12px}
+.game-totals strong{font-size:22px;line-height:1.1;color:var(--gold-light)}
 .game-rail>span{background:var(--game-accent,var(--gold))}
 .game-band.estimated{background:repeating-linear-gradient(90deg,var(--game-accent,var(--gold)) 0 4px,var(--raised) 4px 7px)}
 .game-pin.no-readings{background:var(--raised);border-color:var(--game-accent,var(--gold))}
 .game-rail>span.mens-basketball{top:2px;height:5px}
 .game-rail>span.womens-basketball{top:4px;height:3px}
+.game-rail>span.mens-baseball{top:5px;height:2px}
 #game-legend{display:inline-flex;gap:6px}
 #game-legend::before{content:none}
 #game-legend>span{color:var(--game-accent);border-bottom:1px solid}

@@ -40,6 +40,8 @@ export default [
         ParkingReplay: 'readonly',
         ParkingSchoolCalendar: 'readonly',
         ParkingStadium: 'readonly',
+        ParkingBaseball: 'readonly',
+        ParkingBaseballPark: 'readonly',
         ParkingSurfaceLots: 'readonly',
         ParkingTraffic: 'readonly',
         ParkingWesh: 'readonly',

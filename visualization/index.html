@@ -12,7 +12,7 @@
     const reportConsoleError = console.error;
     console.error = (...args) => { window.__errlog.push(args.map(String).join(' ')); reportConsoleError(...args); };
   </script>
-  <link rel="stylesheet" href="style.css?v=20">
+  <link rel="stylesheet" href="style.css?v=21">
   <script defer src="vendor/three.min.js?v=1"></script>
   <script defer src="campus-detail.js?v=4"></script>
   <script defer src="downtown-detail.js?v=2"></script>
@@ -30,8 +30,10 @@
   <script defer src="campus-walk.js?v=12"></script>
   <script defer src="surface-lots.js?v=9"></script>
   <script defer src="parked.js?v=5"></script>
-  <script defer src="stadium.js?v=13"></script>
+  <script defer src="stadium.js?v=14"></script>
   <script defer src="basketball-arena.js?v=5"></script>
+  <script defer src="baseball.js?v=2"></script>
+  <script defer src="baseball-park.js?v=5"></script>
   <script defer src="greek-walk.js?v=2"></script>
   <script defer src="greek.js?v=3"></script>
   <script defer src="highway.js?v=12"></script>
@@ -40,8 +42,8 @@
   <script defer src="eola.js?v=2"></script>
   <script defer src="eola-scene.js?v=6"></script>
   <script defer src="lake-claire.js?v=2"></script>
-  <script defer src="scene.js?v=68"></script>
-  <script defer src="app.js?v=47"></script>
+  <script defer src="scene.js?v=69"></script>
+  <script defer src="app.js?v=49"></script>
 </head>
 <body>
   <header class="masthead">
@@ -89,6 +91,7 @@
           <button type="button" id="focus-boardwalk" class="camera-district" title="Focus the Cypress Dome boardwalks" aria-label="Focus Cypress Dome boardwalks" hidden>Boardwalk</button>
           <button type="button" id="focus-hec" class="camera-district" title="Focus L3Harris Engineering Center" aria-label="Focus L3Harris Engineering Center" hidden>HEC</button>
           <button type="button" id="focus-arena" class="camera-district" title="Focus Addition Financial Arena" aria-label="Focus Addition Financial Arena" hidden>Arena</button>
+          <button type="button" id="focus-baseball" class="camera-district" title="Focus John Euliano Park" aria-label="Focus John Euliano Park" hidden>Ballpark</button>
           <button type="button" id="focus-greek" class="camera-district" title="Focus Greek Row" aria-label="Focus Greek Row">Greek</button>
           <button type="button" id="focus-lots" class="camera-district" title="Cycle through surface parking lots" aria-label="Focus next surface lot" hidden>Lots</button>
           <button type="button" id="focus-highway" class="camera-district" title="Focus SR 408 and the I-4 interchange" aria-label="Focus SR 408" hidden>408</button>
@@ -104,7 +107,11 @@
       <div class="movement"><div><span class="in-color">↘</span><strong id="in">—</strong><small>INFERRED IN</small></div><div><span class="out-color">↗</span><strong id="out">—</strong><small>INFERRED OUT</small></div></div>
       <div id="game-note" class="game-note" hidden>
         <span id="game-detail"></span>
-        <table id="game-score" class="game-score" hidden></table>
+        <div id="game-totals" class="game-totals" aria-label="Baseball run totals" hidden>
+          <div><span></span><strong></strong></div>
+          <div><span></span><strong></strong></div>
+        </div>
+        <div class="game-score-scroll"><table id="game-score" class="game-score" hidden></table></div>
         <div class="game-actions">
           <a id="game-source" target="_blank" rel="noopener noreferrer">Game record ↗</a>
           <button type="button" id="focus-scoreboard">View scoreboard</button>
@@ -133,7 +140,12 @@
       </div>
       <div class="now"><div class="clock-line"><time id="clock">—</time><span id="daylight" class="daylight" hidden></span></div><span id="status-line" class="status-line" role="status">15 MIN / FRAME</span></div>
       <label class="speed">SPEED <select id="speed" aria-label="Playback speed"><option value="0.25">0.25x</option><option value="0.5">0.5x</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option><option value="16">16×</option><option value="32">32×</option></select></label>
-      <label class="game-picker" hidden><span>UCF SPORTS</span> <select id="games" aria-label="Jump to a UCF home game" disabled><option value="">Home games</option></select></label>
+      <div class="game-picker" role="group" aria-label="UCF home games" hidden>
+        <select id="game-sport" aria-label="Choose a sport">
+          <option value="football">Football</option><option value="basketball">Basketball</option><option value="baseball">Baseball</option>
+        </select>
+        <select id="games" aria-label="Jump to a UCF home game" disabled><option value="">Choose a home game</option></select>
+      </div>
       <form class="date-jump" id="date-jump">
         <div class="date">
           <label for="date">JUMP TO</label>

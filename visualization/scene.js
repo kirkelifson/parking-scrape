@@ -388,7 +388,7 @@
       mesh.material.uniforms.power.value = power;
     }
 
-    let stadium = null, arena = null, mall = null, greek = null, highway = null, board = null, incidentFocus = null, flag = null;
+    let stadium = null, arena = null, baseballPark = null, mall = null, greek = null, highway = null, board = null, incidentFocus = null, flag = null;
     let surfaceLots = null, lotIndex = -1, streetSignals = null;
     let engineeringCenter = null;
     let eola = null, campusWalk = null, walkSignals = null, walkClock, kayakers = null;
@@ -398,6 +398,8 @@
       focused === 'hec' ? engineeringCenter?.bounds :
       focused === 'arena' ? arena?.bounds : focused === 'mall' ? mall : focused === 'union' ? campusWalk?.bounds :
       focused === 'boardwalk' ? {x:44,z:15,w:198,d:140,h:22,targetY:3} :
+      focused === 'baseball' ? baseballPark?.bounds :
+      focused === 'baseball-scoreboard' ? baseballPark?.boardBounds :
       focused === 'greek' ? greek?.bounds : focused === 'highway' ? highway?.bounds :
       focused === 'greek-walk' ? walkFocus :
       focused === 'highway-incident' ? incidentFocus : focused === 'surface-lot' ? surfaceLots?.model.lots[lotIndex]?.bounds :
@@ -465,6 +467,11 @@
         decks.name='Student Union · Cypress Dome boardwalks';
         stage.add(decks);
         for(const lot of lots) ParkingSurfaceLots.draw(detailArt,lot,campus.size,[cx,cz]);
+        const baseballField=detail.fields.find(([kind])=>kind==='baseball');
+        if (baseballField) {
+          baseballPark=ParkingBaseballPark.build(THREE,makeBatch(),baseballField[1]);
+          stage.add(baseballPark.group);
+        }
         // Paddlers claim the largest mapped lake (Lake Claire) when the sun is up.
         const lakes=detail.water.filter(([kind])=>kind==='lake').map(([,polygon])=>{
           const xs=polygon.map(p=>p[0]), zs=polygon.map(p=>p[1]);
@@ -1067,6 +1074,7 @@
         fit(overview.w,overview.h,overview.d)*1.09 :
         fit(w + unit * 2.8, top + unit * 5, d + unit * 2.8) * (aspect > 1.7 ? 1.065 : 1.11);
       viewHeight = fitHeight / zoom;
+      if (focused === 'baseball-scoreboard') viewHeight = Math.max(viewHeight, (g.w + 2) / aspect);
       camera.left = -viewHeight * aspect / 2;
       camera.right = -camera.left;
       camera.top = viewHeight / 2;
@@ -1105,7 +1113,8 @@
       incidentFocus = id === 'highway-incident' && crash ? {x:crash.x,z:crash.z,w:190,d:155,h:92,targetY:crash.y+23} : null;
       focused = keys.has(id) || (['stadium','scoreboard'].includes(id) && stadium) || (id === 'mall' && mall) || (id === 'greek' && greek) ||
         (id === 'highway' && highway) || (id === 'eola' && eola) || (id === 'arena' && arena) || (id === 'union' && campusWalk) ||
-        (id === 'hec' && engineeringCenter) || (id === 'boardwalk' && campusWalk) ||
+        (id === 'hec' && engineeringCenter) ||
+        (id === 'boardwalk' && campusWalk) || (['baseball','baseball-scoreboard'].includes(id) && baseballPark) ||
         (id === 'surface-lot' && lotIndex>=0) || incidentFocus || walkFocus ? id : null;
       const g = focusBounds();
       zoom = 1;
@@ -1127,6 +1136,8 @@
       if (focused === 'eola') { yaw = -.19; pitch = .92; zoom = 1.28; }
       if (focused === 'scoreboard') { yaw = .08; pitch = .43; zoom = 4.7; }
       if (focused === 'arena') { yaw = -.79; pitch = 1.06; zoom = 1.7; }
+      if (focused === 'baseball') { yaw = -.88; pitch = .88; zoom = 1.6; }
+      if (focused === 'baseball-scoreboard') { yaw = g.yaw + .06; pitch = .22; zoom = 14; }
       if (g) target.set(g.x, g.targetY ?? g.h * 0.47, g.z);
       else if (eola) target.set(ParkingEolaScene.overview.x, 34, ParkingEolaScene.overview.z);
       else target.set(cx, (top - unit * 3.2) * 0.48, cz);
@@ -1154,7 +1165,7 @@
       clear(stage); clear(vehicles);
       duskLights = buildingWindows = streetPools = null;
       for (const { button } of keys.values()) button.remove();
-      stadium = arena = null;
+      stadium = arena = baseballPark = null;
       engineeringCenter = null;
       mall = null;
       greek = null;
@@ -1342,7 +1353,7 @@
         yaw = wrap((yaw + sign * Math.PI / 6) / TAU) * TAU;
         invalidate();
       },
-      update(nextSamples, clock, history, football, firstSeen, wins = [], basketball, walkElapsed, resetWalk) {
+      update(nextSamples, clock, history, football, firstSeen, wins = [], basketball, walkElapsed, resetWalk, baseball) {
         samples = nextSamples;
         phase = wrap(football?.phase ?? 0);
         const day = Number.isFinite(clock) ? ParkingReplay.daylight(clock) : null;
@@ -1360,6 +1371,7 @@
         if (streetPools) setSpill(streetPools, lighting.glow * .32);
         stadium?.game.update(football, lighting);
         arena?.update(basketball, clock, lighting);
+        baseballPark?.update(baseball, clock, lighting, walkElapsed, resetWalk || Boolean(history));
         greekWins = wins;
         if (greek) {
           greek.party = greek.district.update(clock, lighting.glow, greekWins);
@@ -1399,9 +1411,10 @@
         if (highway?.flash(now)) invalidate();
       },
       greekStatus() { return greek?.district.state; },
+      watchingBallpark() { return focused === 'baseball' || focused === 'baseball-scoreboard'; },
       debug() {
         return { renderer, scene, camera, render, focused, yaw, pitch, zoom, phase, target: target.toArray(),
-          viewHeight, routes, lighting, stadium: stadium?.game, arena, greek, highway, eola, surfaceLots, streetSignals, campusWalk, walkSignals,
+          viewHeight, routes, lighting, stadium: stadium?.game, arena, baseballPark, greek, highway, eola, surfaceLots, streetSignals, campusWalk, walkSignals,
           cars: streetCars.map(car => ({...car})),
           parked: Object.fromEntries([...keys].map(([id, rec]) => [id, rec.parked])) };
       }

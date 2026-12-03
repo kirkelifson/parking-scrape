@@ -12,6 +12,7 @@
 !visualization/football_store.py
 !visualization/football-worker.py
 !visualization/basketball-games.json
+!visualization/baseball-games.json
 !visualization/sync_basketball.py
 !visualization/vendor/
 !visualization/vendor/three.min.js

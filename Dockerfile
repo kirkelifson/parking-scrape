@@ -6,6 +6,7 @@ COPY visualization/*.js visualization/index.html visualization/style.css ./
 COPY visualization/vendor/ ./vendor/
 COPY --chmod=0644 visualization/football-games.json ./football-games.seed.json
 COPY --chmod=0644 visualization/basketball-games.json ./basketball-games.seed.json
+COPY --chmod=0644 visualization/baseball-games.json ./baseball-games.seed.json
 RUN mkdir data state basketball-state
 USER 101
 EXPOSE 8080

@@ -152,15 +152,15 @@ const ParkingStadium = (() => {
     return {away:line.away || 'OPP',periods,total,completed,label,estimated,periodOnly};
   }
 
-  function dayGameBands(games, day) {
+  function dayGameBands(games, day, {gameWindow:windowFor=gameWindow, recordedFinish:finishFor=recordedFinish} = {}) {
     return games.flatMap(game => {
-      const timing = gameWindow(game);
+      const timing = windowFor(game);
       if (!timing) return game.day === day ? [{game, left:null}] : [];
       const {kickoff, end} = timing;
       if (!Number.isFinite(end) || end <= kickoff || kickoff >= day + DAY || end <= day) return [];
       const fraction = (kickoff - day) / DAY;
       return [{game, start:kickoff, end, left:clamp(fraction), right:clamp((end-day)/DAY),
-        kickoff:fraction >= 0 ? fraction : null, estimated:!Number.isFinite(recordedFinish(game))}];
+        kickoff:fraction >= 0 ? fraction : null, estimated:!Number.isFinite(finishFor(game))}];
     }).sort((a,b)=>(a.start ?? Infinity)-(b.start ?? Infinity));
   }
 
