@@ -135,6 +135,26 @@ test('Acrisure Bounce House occupies the northeast of Main Campus only', () => {
   assert.equal(downtown.stadium, undefined);
 });
 
+test('every tailgate setup fits on a real lawn with room away from pavement', () => {
+  const {main} = window.UCFCampus;
+  const Traffic = require('./traffic.js');
+  const {layoutCampus, polygonOverlapArea, roadArea} = require('./map-layout.js');
+  const {campus, corridors} = layoutCampus(main, Traffic, Math.max(...main.size)/96);
+  const {detail, stadium} = campus;
+  const lawns = [...(detail.tailgateLawns ?? []), ...detail.mall];
+  assert.ok(stadium.tailgates.length >= 6);
+  const walkways = detail.paths.flatMap(([,points])=>points.slice(1).map((end,i)=>roadArea(points[i],end,4,1,main.size)));
+  const hardscape = [...corridors.map(c=>c.area),...detail.parking,...detail.plazas,...walkways,
+    ...detail.fields.map(([,p])=>p),detail.footprints.stadium,...campus.contextBuildings.map(p=>p.polygon)];
+  const pads = stadium.tailgates.map(([x,z])=>[[x-16.5,z-14],[x+16.5,z-14],[x+16.5,z+14],[x-16.5,z+14]]);
+  for (const [i, pad] of pads.entries()) {
+    assert.ok(lawns.some(lawn=>polygonOverlapArea(lawn,pad)>33*28-.01), `not on grass: ${stadium.tailgates[i]}`);
+    assert.ok(hardscape.every(p=>polygonOverlapArea(p,pad)<.01), `blocks paving or a building: ${stadium.tailgates[i]}`);
+    assert.ok(pads.slice(i+1).every(p=>polygonOverlapArea(p,pad)<.01), 'tailgate setups need separate space');
+  }
+  assert.ok(pads.some(pad=>detail.mall.some(lawn=>polygonOverlapArea(lawn,pad)>33*28-.01)), 'Memory Mall hosts tailgates');
+});
+
 test('a two-team play stays within the field, with an airborne pass and continuous loop', () => {
   const lineup = playAt(0), pass = playAt(.39);
   assert.equal(lineup.players.length, 22);
@@ -146,17 +166,20 @@ test('a two-team play stays within the field, with an airborne pass and continuo
   }
 });
 
+function stadiumBatch(_,tint) {
+  let n = 0;
+  return {box(){n+=3;},quad(){n+=6;},mesh(){
+    const geometry=new THREE.BufferGeometry();
+    geometry.setAttribute('position',new THREE.BufferAttribute(new Float32Array(n*3),3));
+    const mesh=new THREE.Mesh(geometry,new THREE.MeshBasicMaterial());
+    mesh.userData.tint=tint;
+    return mesh;
+  }};
+}
+
 test('the stadium bowl, pitch and fireworks share a mapped local origin and heading', () => {
   const spec = window.UCFCampus.main.stadium;
-  const batch = () => {
-    let n = 0;
-    return {box(){n+=3;},quad(){n+=6;},mesh(){
-      const geometry=new THREE.BufferGeometry();
-      geometry.setAttribute('position',new THREE.BufferAttribute(new Float32Array(n*3),3));
-      return new THREE.Mesh(geometry,new THREE.MeshBasicMaterial());
-    }};
-  };
-  const {group,bowl,players,fireworks,scoreboard,update} = build(THREE,batch,spec);
+  const {group,bowl,players,fireworks,scoreboard,update} = build(THREE,stadiumBatch,spec);
   assert.ok(Math.abs(bowl.position.x-779.3)<1 && Math.abs(bowl.position.z+618.8)<1);
   assert.equal(bowl.rotation.y,spec.yaw);
   assert.equal(bowl.parent,group);
@@ -171,6 +194,39 @@ test('the stadium bowl, pitch and fireworks share a mapped local origin and head
   assert.notDeepEqual(scoreboard.screen.material.map.image.data,first);
   update(gameAt([game],38500));
   assert.deepEqual(scoreboard.screen.material.map.image.data,first);
+});
+
+test('football floodlights brighten the field and fans through a night game without lighting the exterior', () => {
+  const ambient={value:new THREE.Color(.42,.56,.79)};
+  const stadium=build(THREE,stadiumBatch,window.UCFCampus.main.stadium,ambient);
+  const field=stadium.bowl.getObjectByName('Football field and markings');
+  const tiers=stadium.bowl.getObjectByName('Stadium seating tiers');
+  const exterior=stadium.bowl.getObjectByName('Stadium exterior');
+  const lamps=stadium.bowl.getObjectByName('Stadium floodlight lenses');
+  assert.ok(field&&tiers&&exterior&&lamps,'floodlights have separately lit surfaces');
+  const game={kickoff:72000,final:82800,halftime:[76600,77800]}, times=gameWindow(game);
+  const read=mesh=>mesh.userData.tint.value.r;
+  const state=t=>gameAt([game],t);
+  stadium.update(state(game.kickoff),{glow:0});
+  assert.equal(lamps.visible,false);
+  assert.equal(read(field),.42);
+  stadium.update(state(game.kickoff),{glow:.35});
+  const dusk=read(field);
+  assert.ok(dusk>.42 && lamps.material.opacity>0 && lamps.material.opacity<1);
+  for (const time of [times.arrival+1,game.kickoff,times.halftime[0],times.end+1]) {
+    stadium.update(state(time),{glow:1});
+    assert.ok(lamps.visible && read(field)>.9 && read(field)>dusk);
+    assert.ok(read(tiers)>.65 && read(tiers)<read(field));
+    assert.equal(read(stadium.stands),read(tiers));
+    assert.equal(read(stadium.players[0]),read(field));
+    assert.equal(read(exterior),.42);
+  }
+  for (const time of [times.clear,times.arrival-1]) {
+    stadium.update(state(time),{glow:1});
+    assert.equal(lamps.visible,false);
+    assert.equal(read(field),.42);
+    assert.equal(read(stadium.stands),.42);
+  }
 });
 
 test('stadium activity follows kickoff, halftime, and the finish, with attendance-based crowds', () => {

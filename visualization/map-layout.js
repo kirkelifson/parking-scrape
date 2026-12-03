@@ -5,19 +5,27 @@ const ParkingMapLayout = (() => {
   const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
 
   function clipEdge(polygon, axis, limit, sign) {
+    return clipPlane(polygon, p => sign * (p[axis] - limit)).map(p =>
+      Math.abs(p[axis]-limit)<EPS ? (axis ? [p[0],limit] : [limit,p[1]]) : p);
+  }
+
+  function clipPlane(polygon, distance) {
     const clipped = [];
     for (let i = 0; i < polygon.length; i++) {
       const p = polygon[i], q = polygon[(i+1) % polygon.length];
-      const inP = sign * (p[axis] - limit) <= 0, inQ = sign * (q[axis] - limit) <= 0;
+      const dp = distance(p), dq = distance(q);
+      const inP = dp <= 0, inQ = dq <= 0;
       if (inP) clipped.push(p);
       if (inP !== inQ) {
-        const cross = [...p], other = 1-axis;
-        cross[axis] = limit;
-        cross[other] += (q[other] - p[other]) * (limit-p[axis]) / (q[axis]-p[axis]);
-        clipped.push(cross);
+        const t = dp/(dp-dq);
+        clipped.push([p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t]);
       }
     }
     return clipped;
+  }
+
+  function clipPortal(area, {normal:[nx,nz],edge}) {
+    return clipPlane(area, ([x,z]) => edge-x*nx-z*nz);
   }
 
   function roadArea(a, b, width, extend, size, center = [0, 0]) {
@@ -59,6 +67,7 @@ const ParkingMapLayout = (() => {
   function polygonOverlapArea(subject, clip) {
     if (clip.length < 3) return 0;
     const direction = Math.sign(signedArea(clip));
+    if (!direction) return 0;
     let polygon=subject;
     for (const [i,[x,z]] of clip.entries()) {
       const [a,b]=clip[(i+1)%clip.length];
@@ -77,6 +86,49 @@ const ParkingMapLayout = (() => {
       polygon=out;
     }
     return Math.abs(signedArea(polygon));
+  }
+
+  function buildingOverlapArea({polygon,holes=[]}, convex) {
+    const outer = polygonOverlapArea(polygon,convex);
+    return outer > EPS ? Math.max(0,outer-holes.reduce((sum,hole)=>sum+polygonOverlapArea(hole,convex),0)) : outer;
+  }
+
+  function trimWing(polygon, distance) {
+    const out = [];
+    let cuts = 0;
+    for (let i=0; i<polygon.length; i++) {
+      const p=polygon[i], q=polygon[(i+1)%polygon.length], dp=distance(p), dq=distance(q);
+      if (dp>0) out.push(p);
+      if ((dp>0)!==(dq>0)) {
+        const t=dp/(dp-dq);
+        out.push([p[0]+t*(q[0]-p[0]),p[1]+t*(q[1]-p[1])]);
+        cuts++;
+      }
+    }
+    // A single cut keeps a simple ring with no artificial seams across setbacks.
+    return cuts <= 2 ? out : [];
+  }
+
+  function fitOutline(plan, obstacles) {
+    const {polygon,holes=[]}=plan, ext=bounds(polygon);
+    const sourceArea=Math.abs(signedArea(polygon));
+    let choices=[{polygon, area:sourceArea}];
+    for (const {area,ext:[l,r,t,b],direction} of obstacles) {
+      if (l>=ext[1] || r<=ext[0] || t>=ext[3] || b<=ext[2]) continue;
+      choices=choices.flatMap(current=> {
+        if (buildingOverlapArea({polygon:current.polygon,holes},area)<EPS) return [current];
+        return area.flatMap(([x,z],i)=> {
+          const [a,b]=area[(i+1)%area.length], dx=a-x, dz=b-z, length=Math.hypot(dx,dz);
+          if (length<EPS) return [];
+          const distance=([p,q])=>direction*(dz*(p-x)-dx*(q-z))/length-.10;
+          if (holes.some(hole=>hole.some(p=>distance(p)<=0))) return [];
+          const trimmed=trimWing(current.polygon,distance), size=Math.abs(signedArea(trimmed));
+          return size>=sourceArea*.55 ? [{polygon:trimmed,area:size}] : [];
+        });
+      }).sort((a,b)=>b.area-a.area).slice(0,6);
+      if (!choices.length) return null;
+    }
+    return choices[0].polygon;
   }
 
   function interiorsOverlap([x,z,w,d], area) {
@@ -149,17 +201,35 @@ const ParkingMapLayout = (() => {
 
   function layoutCampus(source, traffic, unit) {
     const corridors = [];
-    const add = (path, style, kind, portal) => {
+    const add = (path, style, kind, portal, section = source) => {
       const {width,extend} = roadBands(style).shoulder;
       for (let i = 1; i < path.length; i++) {
-        let area = roadArea(path[i-1], path[i], width, extend, source.size);
-        if (portal && i === path.length - 1) area = clipEdge(area, portal.axis, portal.edge, -portal.sign);
+        let area = roadArea(path[i-1], path[i], width, extend, section.size, section.center);
+        if (portal && i === path.length - 1) area = clipPortal(area, portal);
         if (area.length >= 3) corridors.push({area, kind});
       }
     };
     for (const [i, path] of traffic.streetPaths(source).entries()) add(path, traffic.roadStyle(source,i), 'street');
     const roads = corridors.map(c => c.area);
+    for (const district of source.outerStreets ?? []) for (const [i, path] of district.roads.entries()) {
+      add(path, traffic.roadStyle(district,i), 'street', null, district);
+    }
+    const obstaclesFor = areas => areas.map(area=>({area, ext:bounds(area), direction:Math.sign(signedArea(area))}));
+    const streetObstacles = obstaclesFor(roads);
     const garages = Object.fromEntries(Object.entries(source.garages).map(([id, g]) => {
+      if (g.polygon) {
+        let polygon = g.polygon;
+        if (g.driveSetback) {
+          const {normal:[nx,nz], edge} = traffic.garagePortal(g);
+          polygon = clipPlane(polygon, ([x,z]) => x*nx + z*nz - edge + g.driveSetback);
+        }
+        polygon = fitOutline({polygon}, streetObstacles) ?? polygon;
+        const [l,r,t,b] = bounds(polygon);
+        const garage = {...g, polygon, x:(l+r)/2, z:(t+b)/2, w:r-l, d:b-t};
+        const portal = traffic.garagePortal(garage);
+        if (portal) garage.access = [...g.access.slice(0,-1), portal.point];
+        return [id,garage];
+      }
       const original = [g.x,g.z,g.w,g.d,g.h];
       const fitted = fit(original, roads, unit) || original;
       const [x,z,w,d] = fitted;
@@ -169,7 +239,7 @@ const ParkingMapLayout = (() => {
     const routes = traffic.buildRoutes(campus);
     for (const g of Object.values(garages)) if (g.access) add(g.access, traffic.DRIVEWAY, 'approach', traffic.garagePortal(g));
     const turnPockets = traffic.turnPockets(campus, routes);
-    for (const pocket of turnPockets) add(pocket.points,{width:pocket.width,paint:'access'}, 'pocket');
+    for (const pocket of turnPockets) add(pocket.points,{width:pocket.width,paint:'access'}, 'pocket', pocket.portal);
     const setbacks = corridors.map(c => c.area);
     const height = {arena:25,union:15,library:17,millican:13,alumni:9,recreation:14};
     campus.landmarks = {};
@@ -183,20 +253,34 @@ const ParkingMapLayout = (() => {
       matched.push(source.detail.landmarks[id]);
       campus.landmarks[id]={polygon,height:height[id]};
     }
-    const original = (source.buildings || []).filter(b => !matched.some(outline=>outline.every((v,i)=>Math.abs(v-b[i])<.25)));
-    const occupied = [...original, ...Object.values(garages).map(g => [g.x,g.z,g.w,g.d])];
-    const added = [];
-    for (const [x,z,w,d,h] of source.detail?.smallBuildings ?? []) {
-      const area = [[x-w/2,z-d/2],[x+w/2,z-d/2],[x+w/2,z+d/2],[x-w/2,z+d/2]];
-      if (occupied.some(b => interiorsOverlap(b,area))) continue;
-      occupied.push([x,z,w,d,h]);
-      added.push([x,z,w,d,h]);
-    }
-    campus.buildings = [...original, ...added].map(b => fit(b,setbacks,unit,footprints)).filter(Boolean);
+    const sameBounds = (a,b) => a.slice(0,4).every((v,i)=>Math.abs(v-b[i])<.25);
+    const original = (source.buildings ?? []).filter(b => !matched.some(outline=>sameBounds(outline,b)));
+    // Leave the existing Greek Park house meshes and their doorway connections to that model.
+    const houses=(source.greekRow ?? []).map(({x,z})=>original.find(b=>Math.hypot(b[0]-x,b[1]-z)<9 && b[2]>22 && b[3]>16)).filter(Boolean);
+    const fittedHouses=new Map(houses.map(b=>[b,fit(b,setbacks,unit,footprints)]));
+    const garageFootprints = Object.values(garages).map(g=>g.polygon ?? rectangle([g.x,g.z,g.w,g.d]));
+    const obstacles=obstaclesFor([...setbacks,...garageFootprints,
+      ...[...fittedHouses.values()].filter(Boolean).map(rectangle)]);
+    const replaced=new Set();
+    campus.contextBuildings=(source.eola?.buildings ?? source.detail?.buildings ?? []).flatMap(mapped=>{
+      const legacy=original.find(b=>sameBounds(b,mapped.bounds));
+      if (fittedHouses.has(legacy)) return [];
+      const polygon=fitOutline(mapped,obstacles);
+      if (!polygon) return [];
+      if (legacy) replaced.add(legacy);
+      const residential=['apartments','residential','dormitory'].includes(mapped.kind);
+      const parts=mapped.parts?.flatMap(part=>{
+        const polygon=fitOutline(part,obstacles);
+        return polygon ? [{...part,polygon}] : [];
+      });
+      return [{...mapped, polygon, ...(parts ? {parts} : {}), height: mapped.height ?? legacy?.[4] ?? (residential ? 9 : 6)}];
+    });
+    const reserved=[...footprints,...garageFootprints,...campus.contextBuildings.map(p=>p.polygon)];
+    campus.buildings=original.filter(b=>!replaced.has(b)).map(b=>fittedHouses.has(b) ? fittedHouses.get(b) : fit(b,setbacks,unit,reserved)).filter(Boolean);
     if (source.waterTower) campus.waterTower = fitTower(source.waterTower, setbacks, unit);
     return {campus, routes, turnPockets, corridors};
   }
 
-  return {roadArea, roadBands, clipEdge, interiorsOverlap, polygonOverlapArea, signedArea, layoutCampus};
+  return {roadArea, roadBands, clipEdge, clipPortal, interiorsOverlap, polygonOverlapArea, buildingOverlapArea, signedArea, layoutCampus};
 })();
 if (typeof module !== 'undefined') module.exports = ParkingMapLayout;

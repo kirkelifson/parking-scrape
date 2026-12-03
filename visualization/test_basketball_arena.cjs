@@ -53,8 +53,8 @@ function build() {
   return require('./basketball-arena.js').build(THREE, makeBatch, plan, corridors);
 }
 
-test('arena architecture fits the actual concave footprint and only exposes its interior when focused', () => {
-  const {group,bounds,roof,shell,interior,update,setFocused} = build();
+test('the arena roof, walls and interior fit the actual concave footprint', () => {
+  const {group,bounds,roof,shell,interior} = build();
   assert.equal(plan.polygon,main.detail.footprints.arena);
   assert.ok(Math.abs(signedArea(plan.polygon)) > 17000);
   assert.ok(corridors.every(c=>polygonOverlapArea(plan.polygon,c.area)<.03));
@@ -77,11 +77,6 @@ test('arena architecture fits the actual concave footprint and only exposes its 
     });
     assert.ok(count > 10);
   }
-  update({mode:'quiet'},0,{light:.1,glow:.9});
-  setFocused(true);
-  assert.ok(!roof.visible && shell.visible && interior.visible);
-  setFocused(false);
-  assert.ok(roof.visible && shell.visible && !interior.visible);
 });
 
 const timing = {arrival:1000,kickoff:4900,halftime:[8030,8910],end:11900,clear:14600};
@@ -90,6 +85,25 @@ function event(mode,clock,options={}) {
   return {mode,game:{sport:'womens-basketball'},crowd:.7,phase:(clock-timing.kickoff)/3600,
     timing,...options};
 }
+
+test('the roof follows the game window from arrivals through exits, including after seeking', () => {
+  const {gameAt,gameWindow}=require('./stadium.js');
+  const {roof,shell,interior,update}=build();
+  for (const sport of ['mens-basketball','womens-basketball']) {
+    const game={sport,kickoff:4900,halftime:[8030,8910],final:11900,completed:true};
+    const {arrival,kickoff,halftime,end,clear}=gameWindow(game);
+    for (const [clock,mode,open] of [[arrival-1,'quiet',false],[arrival,'pregame',true],
+      [kickoff,'play',true],[halftime[0],'halftime',true],[end,'postgame',true],[clear-1,'postgame',true],
+      [clear,'quiet',false],[end+300,'postgame',true],[arrival-1,'quiet',false]]) {
+      const state=gameAt([game],clock);
+      assert.equal(state.mode,mode);
+      update(state,clock,daylight);
+      assert.equal(roof.visible,!open,`${sport} ${mode} at ${clock}: roof`);
+      assert.equal(interior.visible,open,`${sport} ${mode} at ${clock}: interior`);
+      assert.equal(shell.visible,true,'exterior walls stay present');
+    }
+  }
+});
 
 test('Knights Plaza routes reach mapped walks and pass through real doors without touching travel lanes', () => {
   const {routes,front,outward} = build();
@@ -135,8 +149,7 @@ test('only pregame and postgame draw spectators walking, in opposite directions 
 });
 
 test('both teams play 5-on-5 within the court, including dribbles and an arcing shot', () => {
-  const {setFocused,update,athletes,court}=build();
-  setFocused(true);
+  const {update,athletes,court}=build();
   const frames=[];
   for (let i=0;i<=160;i++) {
     const clock=timing.kickoff+i*17;
@@ -174,8 +187,7 @@ test('players remain distinct and change possessions without teleporting', () =>
 });
 
 test('seated spectators fill and clear with the event, while keeping previously populated seats fixed', () => {
-  const {setFocused,update,seated}=build();
-  setFocused(true);
+  const {update,seated}=build();
   const matrix=new THREE.Matrix4();
   const take=(mode,clock,crowd)=>{
     update(event(mode,clock,{crowd}),clock,daylight);
@@ -225,25 +237,22 @@ test('the arena stays built at night while court and lobby illumination track ac
   assert.equal(hardwood.material.color.r,quiet);
 });
 
-test('arena fireworks launch above the roof and stay visible with the cutaway open or closed', () => {
-  const {group,fireworks,setFocused,update} = build();
+test('arena fireworks launch above the roofline while fans exit after a win', () => {
+  const {group,fireworks,roof,update} = build();
   const {gameAt} = require('./stadium.js');
   const game = {sport:'womens-basketball', scheduled:4900, final:11900, completed:true, result:'win'};
   const sample = (clock, g=game) => update(gameAt([g],clock),clock,daylight);
   sample(game.final - 1);
   assert.equal(fireworks.visible,false);
-  for (const focused of [false,true]) {
-    setFocused(focused);
-    sample(game.final + 60);
-    assert.equal(fireworks.parent,group);
-    assert.ok(fireworks.visible && fireworks.count > 0);
-    fireworks.updateWorldMatrix(true,false);
-    const m = new THREE.Matrix4();
-    for (let i=0; i<fireworks.count; i++) {
-      fireworks.getMatrixAt(i,m);
-      const spark = new THREE.Vector3().setFromMatrixPosition(m).applyMatrix4(fireworks.matrixWorld);
-      assert.ok(spark.y > plan.height);
-    }
+  sample(game.final + 60);
+  assert.equal(fireworks.parent,group);
+  assert.ok(!roof.visible && fireworks.visible && fireworks.count > 0);
+  fireworks.updateWorldMatrix(true,false);
+  const m = new THREE.Matrix4();
+  for (let i=0;i<fireworks.count;i++) {
+    fireworks.getMatrixAt(i,m);
+    const spark = new THREE.Vector3().setFromMatrixPosition(m).applyMatrix4(fireworks.matrixWorld);
+    assert.ok(spark.y > plan.height);
   }
   sample(game.final + 60,{...game,result:'loss'});
   assert.equal(fireworks.visible,false);

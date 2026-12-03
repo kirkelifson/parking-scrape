@@ -12,28 +12,31 @@
     const reportConsoleError = console.error;
     console.error = (...args) => { window.__errlog.push(args.map(String).join(' ')); reportConsoleError(...args); };
   </script>
-  <link rel="stylesheet" href="style.css?v=19">
+  <link rel="stylesheet" href="style.css?v=20">
   <script defer src="vendor/three.min.js?v=1"></script>
-  <script defer src="campus-detail.js?v=2"></script>
-  <script defer src="downtown-detail.js?v=1"></script>
-  <script defer src="campus.js?v=9"></script>
+  <script defer src="campus-detail.js?v=4"></script>
+  <script defer src="downtown-detail.js?v=2"></script>
+  <script defer src="downtown-streets.js?v=1"></script>
+  <script defer src="campus.js?v=14"></script>
   <script defer src="replay.js?v=7"></script>
-  <script defer src="traffic.js?v=13"></script>
-  <script defer src="map-layout.js?v=5"></script>
-  <script defer src="landscape.js?v=5"></script>
-  <script defer src="surface-lots.js?v=2"></script>
-  <script defer src="parked.js?v=3"></script>
-  <script defer src="stadium.js?v=11"></script>
-  <script defer src="basketball-arena.js?v=4"></script>
-  <script defer src="greek-walk.js?v=1"></script>
+  <script defer src="traffic.js?v=18"></script>
+  <script defer src="map-layout.js?v=8"></script>
+  <script defer src="landscape.js?v=18"></script>
+  <script defer src="campus-pedestrian-map.js?v=1"></script>
+  <script defer src="campus-paths.js?v=6"></script>
+  <script defer src="surface-lots.js?v=9"></script>
+  <script defer src="parked.js?v=5"></script>
+  <script defer src="stadium.js?v=13"></script>
+  <script defer src="basketball-arena.js?v=5"></script>
+  <script defer src="greek-walk.js?v=2"></script>
   <script defer src="greek.js?v=3"></script>
-  <script defer src="highway.js?v=8"></script>
+  <script defer src="highway.js?v=12"></script>
   <script defer src="wesh.js?v=3"></script>
-  <script defer src="highway-scene.js?v=7"></script>
+  <script defer src="highway-scene.js?v=12"></script>
   <script defer src="eola.js?v=2"></script>
-  <script defer src="eola-scene.js?v=3"></script>
-  <script defer src="scene.js?v=43"></script>
-  <script defer src="app.js?v=40"></script>
+  <script defer src="eola-scene.js?v=6"></script>
+  <script defer src="scene.js?v=67"></script>
+  <script defer src="app.js?v=46"></script>
 </head>
 <body>
   <header class="masthead">
@@ -68,17 +71,22 @@
         <p id="campus-index" class="eyebrow">CAMPUS 01 / 02</p><h2 id="campus-title">Main campus</h2>
       </div>
       <div class="camera" aria-label="Camera controls">
-        <button type="button" id="rotate-left" title="Rotate left" aria-label="Rotate left">↶</button>
-        <button type="button" id="rotate-right" title="Rotate right" aria-label="Rotate right">↷</button>
-        <button type="button" id="zoom-in" title="Zoom in" aria-label="Zoom in">+</button>
-        <button type="button" id="zoom-out" title="Zoom out" aria-label="Zoom out">−</button>
-        <button type="button" id="reset" title="Reset camera" aria-label="Reset camera">⌂</button>
-        <button type="button" id="focus-mall" title="Focus Memory Mall" aria-label="Focus Memory Mall">Mall</button>
-        <button type="button" id="focus-arena" class="camera-district" title="Focus Addition Financial Arena" aria-label="Focus Addition Financial Arena" hidden>Arena</button>
-        <button type="button" id="focus-greek" class="camera-district" title="Focus Greek Row" aria-label="Focus Greek Row">Greek</button>
-        <button type="button" id="focus-lots" class="camera-district" title="Cycle through animated surface lots" aria-label="Focus next surface lot" hidden>Lots</button>
-        <button type="button" id="focus-highway" class="camera-district" title="Focus SR 408 and the I-4 interchange" aria-label="Focus SR 408" hidden>408</button>
-        <button type="button" id="focus-eola" class="camera-district" title="Focus Lake Eola Park" aria-label="Focus Lake Eola" hidden>Eola</button>
+        <div class="camera-orbit" role="group" aria-label="Orbit and zoom">
+          <button type="button" id="rotate-left" title="Rotate left" aria-label="Rotate left">↶</button>
+          <button type="button" id="rotate-right" title="Rotate right" aria-label="Rotate right">↷</button>
+          <button type="button" id="zoom-in" title="Zoom in" aria-label="Zoom in">+</button>
+          <button type="button" id="zoom-out" title="Zoom out" aria-label="Zoom out">−</button>
+          <button type="button" id="reset" title="Reset camera" aria-label="Reset camera">⌂</button>
+        </div>
+        <div class="camera-places" role="group" aria-label="Focus a place">
+          <button type="button" id="focus-mall" title="Focus Memory Mall" aria-label="Focus Memory Mall">Mall</button>
+          <button type="button" id="focus-hec" class="camera-district" title="Focus L3Harris Engineering Center" aria-label="Focus L3Harris Engineering Center" hidden>HEC</button>
+          <button type="button" id="focus-arena" class="camera-district" title="Focus Addition Financial Arena" aria-label="Focus Addition Financial Arena" hidden>Arena</button>
+          <button type="button" id="focus-greek" class="camera-district" title="Focus Greek Row" aria-label="Focus Greek Row">Greek</button>
+          <button type="button" id="focus-lots" class="camera-district" title="Cycle through surface parking lots" aria-label="Focus next surface lot" hidden>Lots</button>
+          <button type="button" id="focus-highway" class="camera-district" title="Focus SR 408 and the I-4 interchange" aria-label="Focus SR 408" hidden>408</button>
+          <button type="button" id="focus-eola" class="camera-district" title="Focus Lake Eola Park" aria-label="Focus Lake Eola" hidden>Eola</button>
+        </div>
       </div>
       <p id="map-hint" class="map-hint">Drag to orbit · Shift-drag to pan · Scroll to zoom</p>
       <div class="map-credit"><a id="campus-source" href="https://map.ucf.edu/" target="_blank" rel="noopener noreferrer">UCF campus map</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a></div>
@@ -106,8 +114,7 @@
       </section>
       <div id="highway-note" class="game-note" hidden><span id="highway-detail"></span> <button type="button" id="focus-incident" hidden>View crash</button></div>
       <div id="greek-note" class="game-note" hidden><span id="greek-detail"></span> <button type="button" id="focus-walk" hidden>Follow fans</button></div>
-      <p class="traffic-note">Vehicle and swan boat routes, waiting lines, traffic incidents, Chopper 2 flights, and Greek Row parties are simulated, not recorded.</p>
-      <details class="method"><summary>About the replay</summary><p>The archive records available spaces, not individual cars. Moving cars illustrate sampled changes in occupied spaces, not actual vehicle counts, routes, or simultaneous arrivals and departures. Times are shown as recorded; the archive does not specify a timezone.</p><p>Football and basketball use historical home games and align Orlando local time to the recorded clock. The replay labels estimated game times separately from recorded scores. Play, fan movement, lighting and victory fireworks are illustrated. Tailgates are only simulated at football games. Parking readings are unchanged.</p></details>
+      <details class="method"><summary>About the replay</summary><p>Historical garage space counts and UCF home-game results provide the timeline. Traffic is simulated.</p></details>
     </aside>
   </main>
   <footer class="transport" aria-label="Replay controls">

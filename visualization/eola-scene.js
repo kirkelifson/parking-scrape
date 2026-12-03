@@ -1,4 +1,4 @@
-/* Mapped Downtown streets and buildings, Lake Eola Park, and illustrated Swan Boats. */
+/* Lake Eola Park and illustrated Swan Boats. City geometry is shared across Downtown. */
 'use strict';
 const ParkingEolaScene = (() => {
   const eastBoard={x:1200,z:280,w:960,d:1380};
@@ -10,7 +10,7 @@ const ParkingEolaScene = (() => {
   const TAU=Math.PI*2;
 
   function build(THREE,makeBatch,batch,glowMesh,setSpill,data) {
-    const group=new THREE.Group(), roads=makeBatch(), city=makeBatch(), park=makeBatch(), bulbs=batch(THREE);
+    const group=new THREE.Group(), park=makeBatch(), bulbs=batch(THREE);
     const model=ParkingEola.create(data);
     group.name='Lake Eola · Downtown east wing';
     const point=([x,z],y)=>[x,y,z];
@@ -32,40 +32,7 @@ const ParkingEolaScene = (() => {
       });
     }
     const ring=(x,z,r,count=20)=>Array.from({length:count},(_,i)=>[x+Math.cos(i*TAU/count)*r,z+Math.sin(i*TAU/count)*r]);
-    // City blocks keep the mapped footprint and heights where supplied by OSM.
-    for(const [i,[poly,h,parking]] of data.buildings.entries()) {
-      if(poly.some(p=>inside(data.lake,p))) continue;
-      const glass=!parking&&h>=36;
-      const palettes=glass?[0x547277,0x768f8d,0x526978,0x677d7c]:[0x9d8d76,0x847e71,0x8a938b,0x99816f];
-      const walls=palettes.map((_,j)=>palettes[(i+j)%palettes.length]);
-      prism(city,poly,.09,h,glass?[0x8d9e9a,0x8d958b,0xa49a85][i%3]:[0xa3927a,0x9eaba0,0x7b847d][i%3],walls);
-      if(h<14) continue;
-      const plan=oriented(poly);
-      plan.forEach((a,j)=>{
-        const b=plan[(j+1)%plan.length], dx=b[0]-a[0],dz=b[1]-a[1],length=Math.hypot(dx,dz);
-        if(length<7) return;
-        const yaw=-Math.atan2(dz,dx), nx=-dz/length,nz=dx/length, levels=Math.min(21,Math.floor(h/4));
-        for(let level=1;level<=levels;level++) {
-          const y=1+(h-4)*level/(levels+1);
-          if(glass) city.box((a[0]+b[0])/2+nx*.06,y,(a[1]+b[1])/2+nz*.06,length*.93,1.9,.18,level%3===1?0x344f64:0x456272,yaw);
-          for(let k=0,count=Math.min(10,Math.floor(length/6));k<count;k++) {
-            const t=(k+.5)/count, x=mix(a[0],b[0],t),z=mix(a[1],b[1],t);
-            if(!glass&&level%2===1) city.box(x+nx*.07,y,z+nz*.07,3,1.15,.22,0x475d59,yaw);
-            if((i*13+j*23+level*17+k*7)%11<3) bulbs.box(x+nx*.20,y+.2,z+nz*.20,2.8,1.2,.16,level%4===0?0xa9c5cf:0xe5bb79,yaw);
-          }
-        }
-      });
-    }
-    for(const [a,b,w] of data.roads) {
-      strip(roads,a,b,w+4,.057,0x687671);
-      strip(roads,a,b,w,.071,w<5?0x46524f:0x3c4950);
-      const n=Math.hypot(b[0]-a[0],b[1]-a[1]);
-      if(w>=6.7) for(let s=5;s<n-5;s+=15) {
-        const pos=d=>[mix(a[0],b[0],d/n),mix(a[1],b[1],d/n)];
-        strip(roads,pos(s-2.4),pos(s+2.4),.21,.079,w>=8?0xc0a77c:0xa3b2a8);
-      }
-    }
-    for(const p of data.grounds) fill(park,p,.033,0x50784f);
+
     fill(park,data.park,.041,0x588554);
     fill(park,data.pond,.092,0x317886);
     fill(park,data.lake,.09,0x2b7186);
@@ -97,7 +64,6 @@ const ParkingEolaScene = (() => {
     }
     const waterDetail=ripples.mesh(); waterDetail.name='Lake Eola water highlights';
     group.add(waterDetail);
-    const lakeside=[];
     for(const [i,[x,z]] of outlineOffset(shore,14).entries()) {
       if(i%2||!inside(data.park,[x,z])||inside(data.lake,[x,z])||inside(data.amphitheater,[x,z])) continue;
       const scale=.76+i%5*.10;
@@ -105,11 +71,36 @@ const ParkingEolaScene = (() => {
       park.box(x,4.1*scale,z,8.4*scale,4.2*scale,7.5*scale,i%3?0x588c56:0x456d50,.1+i*.63);
       park.box(x-.7,7.5*scale,z+.4,5.2*scale,2.7*scale,4.7*scale,0x74a567,.17);
     }
-    for(const [i,[x,z]] of trail.entries()) {
-      if(i%4||!inside(data.park,[x,z])||inside(data.lake,[x,z])) continue;
-      park.box(x,.13,z,.48,5.5,.48,0x6e8176);
-      bulbs.box(x,5.45,z,.95,.37,.95,0xffda9c);
-      lakeside.push([x,.19,z,5.6,5.6]);
+    // Space lanterns by walking distance, not by how often the shoreline was surveyed.
+    let perimeter=0;
+    const spans=trail.map(([x,z],i)=>{
+      const [a,b]=trail[(i+1)%trail.length], dx=a-x, dz=b-z, length=Math.hypot(dx,dz);
+      const start=perimeter;
+      perimeter+=length;
+      return {x,z,dx,dz,length,start};
+    });
+    const lakeside=[], lampHeads=[], spacing=perimeter/Math.max(1,Math.round(perimeter/48));
+    const dry=p=>inside(data.park,p)&&!inside(data.lake,p)&&!inside(data.amphitheater,p);
+    for(let distance=spacing/2;distance<perimeter;distance+=spacing) {
+      for(const shift of [0,-5,5,-10,10]) {
+        const at=distance+shift;
+        const span=spans.find(s=>at>=s.start&&at<s.start+s.length);
+        if(!span) continue;
+        const {dx,dz,length,start}=span, f=(at-start)/length;
+        const x=span.x+dx*f,z=span.z+dz*f;
+        const post=[x+dz*2.65/length,z-dx*2.65/length];
+        if(!dry([x,z])||!dry(post)||edgeDistance(data.lake,post)<1.1) continue;
+        if(lakeside.some(([a,,b])=>Math.hypot(x-a,z-b)<22)) continue;
+        const [px,pz]=post;
+        park.box(px,.115,pz,.60,.40,.60,0x49594f);
+        park.box(px,.30,pz,.24,3.75,.24,0x475a51);
+        park.box(px,4.02,pz,.74,.56,.74,0x707768);
+        park.box(px,4.56,pz,.89,.23,.89,0x42544c);
+        bulbs.box(px,4.1,pz,.77,.43,.77,0xffdfaa);
+        lampHeads.push([px,4.46,pz,2.8,2.8]);
+        lakeside.push([x,.134,z,8.3,4.9,-Math.atan2(dz,dx)]);
+        break;
+      }
     }
     for(let i=1;i<bridge.length;i++) strip(park,bridge[i-1],bridge[i],4.55,.32,0xbda783);
     prism(park,data.pier,.12,.58,0xb49d79,[0x776954]);
@@ -151,9 +142,12 @@ const ParkingEolaScene = (() => {
     const pencil=new THREE.Object3D(), color=new THREE.Color();
     const fountainPool=glowMesh('Fountain light on water',[[fx,.132,fz,25,25]],0x53bcdc);
     const promenadePool=glowMesh('Lake Eola promenade light',lakeside,0xffcd84);
-    group.add(fountainPool,promenadePool);
-    const night=bulbs.mesh();night.material.transparent=true;night.material.depthWrite=false;
-    group.add(roads.mesh(),city.mesh(),park.mesh(),night);
+    // Let the lantern read as a point of light when its glass is subpixel at overview zoom.
+    const lanternHalo=glowMesh('Lake Eola lantern halos',lampHeads,0xffd99e);
+    group.add(fountainPool,promenadePool,lanternHalo);
+    const night=bulbs.mesh();night.name='Lake Eola promenade lanterns';
+    night.material.transparent=true;night.material.depthWrite=false;night.renderOrder=2;night.visible=false;
+    group.add(park.mesh(),night);
 
     const boats=new THREE.Group();boats.name='Lake Eola swan boats';group.add(boats);
     function boat(i) {
@@ -200,7 +194,8 @@ const ParkingEolaScene = (() => {
         hullMesh.rotation.z=Math.sin(clock/185+i)*.036;
       }
       night.visible=glow>.02;night.material.opacity=glow;
-      setSpill(promenadePool,glow*.34);setSpill(fountainPool,glow*.43);
+      setSpill(lanternHalo,glow*.66);
+      setSpill(promenadePool,glow*.65);setSpill(fountainPool,glow*.43);
       const t=Number.isFinite(clock)?clock:0;
       color.setRGB(mix(.51,.32,glow),mix(.80,.77,glow),mix(.87,1,glow));
       let count=0;

@@ -37,3 +37,20 @@ test('the water tower is a standalone landmark west of Libra Drive and north of 
   assert.equal(downtown.waterTower, undefined);
   assert.equal(main.garages['Water Tower'], undefined);
 });
+
+test('the water tower has one outward-facing UCF wordmark on its west side', () => {
+  const {buildWaterTower} = require('./scene.js');
+  assert.equal(typeof buildWaterTower,'function');
+  const main = window.UCFCampus.main;
+  const {waterTower:tower} = layoutCampus(main,traffic,Math.max(...main.size)/96).campus;
+  const painted = [];
+  buildWaterTower({box() {}, quad(a,b,c,d,color) {
+    if (color===0x1d292a) painted.push([a,b,c,d]);
+  }, mesh:()=>({})},tower);
+  assert.equal(painted.length,28,'one set of UCF glyphs, not a second copy at the back');
+  assert.ok(painted.flat().every(([x,,z])=>x<tower.x && Math.hypot(x-tower.x,z-tower.z)>tower.diameter*.43));
+  const dx = painted.flat().reduce((sum,[x])=>sum+x-tower.x,0);
+  const dz = painted.flat().reduce((sum,[,,z])=>sum+z-tower.z,0);
+  assert.ok(dx<0 && Math.abs(dz/dx)<.25,'lettering faces almost due west');
+  assert.ok(painted[0][0][2] < painted.at(-1)[0][2],'reads U–C–F from left to right facing east');
+});

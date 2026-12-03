@@ -638,6 +638,10 @@ const ParkingArena = (() => {
     fireworks.mesh.scale.setScalar(.75);
     group.add(fireworks.mesh);
     function update(state={mode:'quiet'},clock,lighting={}) {
+      // Use the same game phase as the fans, even when the camera isn't on the arena.
+      const open=Boolean(state.game) && state.mode!=='quiet';
+      building.roof.visible=!open;
+      building.interior.visible=open;
       const light=clamp(lighting.light ?? 1), glow=clamp(lighting.glow ?? 0);
       walkers.update(state,clock,light,glow);
       athletes.update(state);
@@ -645,13 +649,9 @@ const ParkingArena = (() => {
       scoreboard.update(state,lights.update(state,clock,light,glow));
       fireworks.update(fireworksAt(state));
     }
-    function setFocused(focused) {
-      building.roof.visible=!focused;
-      building.interior.visible=Boolean(focused);
-    }
-    setFocused(false); update();
+    update();
     return {group,...building,routes,walkers,court:COURT,hardwood,seated:seats.crowd,athletes,scoreboard,lights,
-      fireworks:fireworks.mesh,update,setFocused};
+      fireworks:fireworks.mesh,update};
   }
 
   return {build,sampleRoute,playAt};

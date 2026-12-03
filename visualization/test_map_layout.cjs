@@ -1,7 +1,7 @@
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const traffic = require('./traffic.js');
-const {roadArea, layoutCampus, interiorsOverlap} = require('./map-layout.js');
+const {roadArea, layoutCampus, interiorsOverlap, polygonOverlapArea} = require('./map-layout.js');
 global.window = {};
 require('./campus.js');
 
@@ -17,7 +17,7 @@ test('outward streets close short rim gaps without extending connected or inward
   const streets = traffic.streetPaths(main);
   assert.deepEqual(streets[24].at(-1), main.roads[24].at(-1));
   assert.equal(streets[40][0][1], main.size[1]/2);
-  assert.deepEqual(traffic.streetPaths(downtown)[60].at(-1), downtown.roads[60].at(-1));
+  assert.equal(traffic.streetPaths(downtown), downtown.roads);
 });
 
 test('no context buildings or garage walls occupy the street corridors on either campus', () => {
@@ -25,7 +25,8 @@ test('no context buildings or garage walls occupy the street corridors on either
     const unit = Math.max(...source.size) / 96;
     const {campus, corridors} = layoutCampus(source, traffic, unit);
     const streets = corridors.filter(c => c.kind === 'street');
-    assert.ok(campus.buildings.length >= .87 * source.buildings.length, 'preserve campus context');
+    const sourceCount = (source.eola?.buildings ?? source.buildings ?? []).length;
+    assert.ok(campus.buildings.length + campus.contextBuildings.length >= .87 * sourceCount, 'preserve campus context');
     for (const building of campus.buildings) assert.ok(corridors.every(c => !interiorsOverlap(building, c.area)), building.join(','));
     if (source.waterTower) {
       const {x,z,diameter,foundation} = campus.waterTower;
@@ -35,10 +36,11 @@ test('no context buildings or garage walls occupy the street corridors on either
     }
     const routes = traffic.buildRoutes(campus);
     for (const [id, garage] of Object.entries(campus.garages)) {
-      const {x,z,w,d,access} = garage;
-      assert.ok(streets.every(c => !interiorsOverlap([x,z,w,d], c.area)), `Garage ${id}`);
+      const {access,polygon} = garage;
+      assert.ok(streets.every(c => polygonOverlapArea(polygon, c.area) < .001), `Garage ${id}`);
       const [ex,ez] = access.at(-1);
-      assert.ok(Math.abs(Math.abs(ex-x)-w/2) < .01 || Math.abs(Math.abs(ez-z)-d/2) < .01);
+      const {normal:[nx,nz],edge} = traffic.garagePortal(garage);
+      assert.ok(Math.abs(ex*nx+ez*nz-edge) < .01);
       assert.ok(routes[id].length && routes[id].outbound.length, `${id} stays connected`);
     }
     for (const axis of [0,1]) for (const sign of [-1,1]) {

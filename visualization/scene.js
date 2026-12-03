@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const IN = 0x6dffc3, OUT = 0xff8a65, GOLD = 0xffca68;
+  const GOLD = 0xffca68;
   const OCCUPANCY_COLOR = {empty: 0x36ed9b, full: 0xff4c62};
   const GROUND_GLOW_Y = .18, CAR_Y = .20;
   const DEFAULT_YAW = Math.PI * 0.23, DEFAULT_PITCH = Math.PI * 0.27;
@@ -10,6 +10,8 @@
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(v, hi));
   const wrap = (v) => ((v % 1) + 1) % 1;
   const mix = (a, b, t) => a + (b - a) * t;
+  // Main Campus coordinates are metres; the crown model is 2.76 scale units high.
+  const sceneryTreeScale = (unit, mainCampus, sample) => mainCampus ? mix(2.35,5,sample) : unit*(.70+sample*.67);
   function wheelAction(e, trackpad) {
     const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1;
     const x = clamp(e.deltaX * unit, -240, 240), y = clamp(e.deltaY * unit, -240, 240);
@@ -33,6 +35,49 @@
       glow: Math.pow(1 - t, 1.5)
     };
   }
+  function buildStreetSignals(THREE, approaches, phaseAt) {
+    const group = new THREE.Group();
+    group.name = 'Intersection traffic lights';
+    const colors = {red:0xff3938, amber:0xffb839, green:0x55f99c};
+    const posts = batch(THREE);
+    const records = approaches.map(approach => {
+      const {x,z,dx,dz,width} = approach;
+      const yaw = Math.atan2(dx,dz), sideX=dz, sideZ=-dx;
+      const curb = width/2+1, poleX=x+sideX*curb, poleZ=z+sideZ*curb;
+      const lineArt = batch(THREE);
+      lineArt.box(x,.177,z,width,.018,.44,0xe3e5d4,yaw);
+      const line = lineArt.mesh();
+      line.name = `Stop line · ${approach.id}`;
+      group.add(line);
+      posts.box(poleX,0,poleZ,.42,6,.42,0x7d8b83,yaw);
+      const heads = width>5 ? [-width/4,width/4] : [0];
+      const armWidth = curb-heads[0];
+      posts.box(poleX-sideX*armWidth/2,5.7,poleZ-sideZ*armWidth/2,armWidth,.28,.25,0x7d8b83,yaw);
+      const lamps = {};
+      for (const [i,[key,color]] of Object.entries(colors).entries()) {
+        const lit = batch(THREE), y = 5.25 - i*.52;
+        for (const offset of heads) {
+          const hx=x+sideX*offset,hz=z+sideZ*offset;
+          if (i===0) posts.box(hx,4.12,hz,.79,1.72,.44,0x232d2e,yaw);
+          posts.box(hx-dx*.245,y,hz-dz*.245,.46,.40,.12,0x3a4240,yaw);
+          lit.box(hx-dx*.31,y+.015,hz-dz*.31,.42,.37,.07,color,yaw);
+        }
+        lamps[key] = lit.mesh();
+        lamps[key].name = `${key} · ${approach.id}`;
+        lamps[key].visible = false;
+        group.add(lamps[key]);
+      }
+      return {approach,line,lamps};
+    });
+    if (records.length) group.add(posts.mesh());
+    return {group,records,update(clock) {
+      for (const {approach,lamps} of records) {
+        const phase = Number.isFinite(clock) ? phaseAt(approach,clock) : null;
+        for (const [key,mesh] of Object.entries(lamps)) mesh.visible = key===phase;
+      }
+    }};
+  }
+
   const scaleColor = (c, s) =>
     (Math.min(255, ((c >> 16) & 255) * s) << 16) |
     (Math.min(255, ((c >> 8) & 255) * s) << 8) | Math.min(255, (c & 255) * s);
@@ -89,11 +134,134 @@
     return { box, polygon, quad, mesh };
   }
 
+  const engineeringCenterId = 'w154245241';
+  function buildEngineeringCenter(THREE, {polygon, name}, {fill, academicWindowGroup}, tint) {
+    const art = batch(THREE, tint), panes = [];
+    const steel = 0x9cabb0, brick = 0xac7952, belt = 0x493f37;
+    const mainHeight = 16.5, westHeight = 18.6, eastHeight = 17.5;
+    // Split the fitted OSM shell across existing vertices, keeping the angled wings and rear recess.
+    const vertex = (x,z) => polygon.findIndex(p => p[0] === x && p[1] === z);
+    const frontW = vertex(245.4,230.4), frontE = vertex(303.2,219.8);
+    const rearW = vertex(266,250.3), rearE = vertex(325.7,241.4);
+    const rearGlass = vertex(336.6,231.4);
+    const ring = (a,b) => a <= b ? polygon.slice(a,b+1) : [...polygon.slice(a),...polygon.slice(0,b+1)];
+    const wings = [frontW,frontE,rearW,rearE].every(i=>i>=0);
+    if (wings) {
+      fill(THREE,art,[...ring(frontW,frontE),...ring(rearE,rearW)],mainHeight,0x7d8787);
+      fill(THREE,art,ring(rearW,frontW),westHeight,0x776e62);
+      fill(THREE,art,ring(frontE,rearE),eastHeight,0x81888a);
+    } else fill(THREE,art,polygon,mainHeight,0x7d8787);
+
+    const corners = (a,b,lo,hi) => [[a[0],lo,a[1]],[a[0],hi,a[1]],[b[0],hi,b[1]],[b[0],lo,b[1]]];
+    const face = (a,b,lo,hi,color) => art.quad(...corners(a,b,lo,hi),color);
+    if (wings) {
+      face(polygon[frontW],polygon[rearW],mainHeight,westHeight,brick);
+      face(polygon[rearE],polygon[frontE],mainHeight,eastHeight,steel);
+    }
+    for (const [i,a] of polygon.entries()) {
+      const b = polygon[(i+1)%polygon.length], dx=b[0]-a[0], dz=b[1]-a[1], length=Math.hypot(dx,dz);
+      if (length < .04) continue;
+      const glass = wings && ((i>=frontW || i<frontE) || (rearGlass>=0 && i>=rearGlass && i<rearE+2));
+      const h = !wings ? mainHeight : i>=rearW && i<frontW ? westHeight : i>=frontE && i<rearE ? eastHeight : mainHeight;
+      const shade = .87 + .13*(dz-dx)/length/Math.SQRT2;
+      const pt = (f,offset) => [a[0]+dx*f+dz/length*offset,a[1]+dz*f-dx/length*offset];
+      const span = (left,right,y0,y1,color,offset=.045) => face(pt(left,offset),pt(right,offset),y0,y1,color);
+      face(a,b,.10,h,scaleColor(glass ? steel : brick,shade));
+      const count = Math.max(1,Math.round(length/(glass ? 2.5 : 8)));
+      for (const [level,[low,high]] of [[.55,3.85],[4.95,8.05],[9.1,12.05],[13.10,15.35]].entries()) {
+        const rooms = new Map();
+        const paneAt = (pane,left,right,lo,hi,color) => {
+          span(left,right,lo,hi,color);
+          const room = glass ? Math.floor(pane/2) : pane;
+          if (!rooms.has(room)) rooms.set(room,academicWindowGroup(Math.imul(i+1,0x27d4eb2d),level,room));
+          panes.push({corners:corners(pt(left,.065),pt(right,.065),lo,hi),
+            color:level%2===0 ? 0xf1e0b8 : 0xc4deed,group:rooms.get(room)});
+        };
+        if (glass) {
+          const colors = level===0 ? [0x335663,0x406b73,0x335d6a] : [0x4b8196,0x578ca2,0x6499ae];
+          for (let pane=0; pane<count; pane++) {
+            const inset = Math.min(.08,length*.1)/length;
+            paneAt(pane,pane/count+inset,(pane+1)/count-inset,low,high,colors[(i+pane+level)%3]);
+          }
+          span(0,1,high,high+.15,0xc4ced0,.11);
+        } else {
+          span(0,1,high+.14,high+.75,belt);
+          if (length>3) for (let pane=0; pane<count; pane++) {
+            const edge = length/count;
+            paneAt(pane,(pane+.12)/count,(pane+(edge>6 ? .85 : .67))/count,low+.55,high-.31,0x4e7c8a);
+          }
+        }
+      }
+      if (glass) span(0,1,15.74,h,0xb4c2c4,.03);
+      else if (h === westHeight) span(0,1,h-1.12,h-.53,belt);
+    }
+
+    if (wings) {
+      // The east wing's raised glazed clerestory sits under a thin curved steel canopy.
+      art.box(320,eastHeight,225,12.4,2.2,9,0x6b98a6);
+      const profile = [[-9,19.55],[-6,20.28],[-3,20.71],[0,20.85],[3,20.71],[6,20.28],[9,19.55]];
+      for (let i=1; i<profile.length; i++) {
+        const [a,y0]=profile[i-1], [b,y1]=profile[i];
+        const p = (x,y,z) => [320+x,y,225+z];
+        art.quad(p(a,y0,-7),p(a,y0,7),p(b,y1,7),p(b,y1,-7),0xb3bfc0);
+        art.quad(p(a,y0-.23,-7),p(a,y0,-7),p(b,y1,-7),p(b,y1-.23,-7),0xd1dbd9);
+      }
+      for (const x of [313.6,326.4]) art.box(x,eastHeight,219.9,.22,2.7,.23,0xc4ccc9);
+    }
+    const mesh = art.mesh();
+    mesh.name = name;
+    mesh.geometry.computeBoundingBox();
+    const {min,max} = mesh.geometry.boundingBox;
+    return {mesh,panes,bounds:{x:(min.x+max.x)/2,z:(min.z+max.z)/2,w:max.x-min.x,d:max.z-min.z,
+      h:max.y,targetY:max.y*.47,yaw:Math.PI+.25}};
+  }
+
+  function buildWaterTower(art, {x, z, height, diameter, foundation, letteringYaw}) {
+    const {box, quad} = art;
+    const radius = diameter / 2;
+    const profile = [[.01,.20], [.04,.20], [.06,.16], [.61,.16], [.66,.21], [.72,.50],
+      [.79,.85], [.84,.98], [.89,1], [.94,.92], [.98,.60], [1,.09]];
+    const sides = 16, step = TAU / sides;
+    const point = (angle, y, r) => [x + Math.sin(angle) * r, height * y, z + Math.cos(angle) * r];
+    box(x, .01, z, foundation, .72, foundation, 0x566457);
+    for (let band = 1; band < profile.length; band++) {
+      const [y0, r0] = profile[band - 1], [y1, r1] = profile[band];
+      for (let i = 0; i < sides; i++) {
+        const a = i * step, b = a + step;
+        const light = .83 + .17 * Math.cos((a + b) / 2 - .72);
+        const color = scaleColor(band <= 3 ? 0xd8e0d7 : 0xf2f0de, light);
+        quad(point(a, y0, r0 * radius), point(b, y0, r0 * radius),
+          point(b, y1, r1 * radius), point(a, y1, r1 * radius), color);
+      }
+    }
+    box(x, height * .997, z, diameter * .11, 1.4, diameter * .11, 0xcbd4c8);
+    // Lettering follows the tank's curve; small block glyphs match the diorama's pixel scale.
+    const glyphs = ['101/101/101/101/111', '111/100/100/100/111', '111/100/110/100/100'];
+    const paint = (angle, y) => {
+      const i = profile.findIndex(([h]) => y <= h);
+      const [a, ra] = profile[i - 1], [b, rb] = profile[i];
+      return point(angle, y, radius * mix(ra, rb, (y - a) / (b - a)) + .18);
+    };
+    for (const [letter, glyph] of glyphs.entries()) {
+      for (const [row, bits] of glyph.split('/').entries()) for (const [col, bit] of [...bits].entries()) {
+        if (bit !== '1') continue;
+        const a = letteringYaw + (letter * 4 + col - 5.5) * .141, b = a + .14;
+        const top = .926 - row * .017, bottom = top - .0169;
+        quad(paint(a, bottom), paint(b, bottom), paint(b, top), paint(a, top), 0x1d292a);
+      }
+    }
+    const mesh = art.mesh();
+    mesh.name = 'Water Tower';
+    return mesh;
+  }
+
   function glowMesh(THREE, lights, color, groundBounds) {
     const vertices = [], uv = [];
-    for (const [x, y, z, rx, rz] of lights) {
+    for (const [x, y, z, rx, rz, yaw = 0] of lights) {
+      const cos = Math.cos(yaw), sin = Math.sin(yaw);
       for (const [s, t] of [[0,0], [0,1], [1,1], [0,0], [1,1], [1,0]]) {
-        vertices.push(x + (s * 2 - 1) * rx, y, z + (t * 2 - 1) * rz);
+        const a = (s * 2 - 1) * rx, b = (t * 2 - 1) * rz;
+        vertices.push(x + cos*a + sin*b, y, z - sin*a + cos*b);
         uv.push(s,t);
       }
     }
@@ -167,10 +335,11 @@
     const vehicleTint = {value: new THREE.Color(1, 1, 1)};
     const backdrop = new THREE.Color();
     const makeBatch = () => batch(THREE, environmentTint);
-    let duskLights, streetPools, lighting = {light: 1, period: 'Day', glow: 0};
+    let duskLights, buildingWindows, streetPools, lighting = {light: 1, period: 'Day', glow: 0};
     const target = new THREE.Vector3(), v = new THREE.Vector3();
     const r = new THREE.Vector3(), up = new THREE.Vector3();
-    const keys = new Map(), pointers = new Map(), cars = [];
+    const keys = new Map(), pointers = new Map(), streetCarPools = new Map();
+    let streetCars = [];
     let width = 0, height = 0, unit = 1, w = 100, d = 100, cx = 0, cz = 0, extent = 100;
     let top = 0, focused = null, yaw = DEFAULT_YAW, pitch = DEFAULT_PITCH, zoom = 1, viewHeight = 1;
     let phase = 0, samples = null, frame = 0, campusReady = false;
@@ -191,11 +360,13 @@
     }
 
     let stadium = null, arena = null, mall = null, greek = null, highway = null, board = null, incidentFocus = null, flag = null;
-    let surfaceLots = null, lotIndex = -1;
+    let surfaceLots = null, lotIndex = -1, streetSignals = null;
+    let engineeringCenter = null;
     let eola = null;
     let greekWins = [], followFan = null, walkFocus = null;
     const trackpad = /mac/i.test(navigator.userAgentData?.platform || navigator.platform);
     const focusBounds = () => focused === 'stadium' ? stadium?.bounds : focused === 'scoreboard' ? stadium?.boardBounds :
+      focused === 'hec' ? engineeringCenter?.bounds :
       focused === 'arena' ? arena?.bounds : focused === 'mall' ? mall :
       focused === 'greek' ? greek?.bounds : focused === 'highway' ? highway?.bounds :
       focused === 'greek-walk' ? walkFocus :
@@ -206,6 +377,7 @@
       for (let i = group.children.length - 1; i >= 0; i--) {
         const child = group.children[i];
         child.traverse((node) => {
+          if (node.isInstancedMesh) node.dispose();
           if (node.geometry) node.geometry.dispose();
           if (node.material) {
             node.material.map?.dispose();
@@ -253,10 +425,14 @@
       const clipped = (x, z, r = 0) => Math.abs(x - cx) > w / 2 - r || Math.abs(z - cz) > d / 2 - r;
       const detail = campus.detail;
       const detailArt = detail ? makeBatch() : null;
+      const boardwalkArt = detail ? makeBatch() : null;
       const lots = surfaceLots?.model.lots ?? [];
       const activeLots = new Set(lots.map(lot=>lot.polygon));
-      const landscape = detailArt ? ParkingLandscape.draw(THREE, detailArt, detail, campus.size, [cx,cz], activeLots) : null;
+      const landscape = detailArt ? ParkingLandscape.draw(THREE, detailArt, detail, campus.size, [cx,cz], activeLots, undefined, boardwalkArt) : null;
       if (detailArt) {
+        const decks=boardwalkArt.mesh();
+        decks.name='Student Union · Cypress Dome boardwalks';
+        stage.add(decks);
         for(const lot of lots) ParkingSurfaceLots.draw(detailArt,lot,campus.size,[cx,cz]);
         const mesh = detailArt.mesh();
         mesh.name = 'Mapped landscape · Memory Mall and Main Campus';
@@ -272,47 +448,50 @@
         stage.add(district.group);
       }
       const buildings = campus.buildings || [];
-      const occupied = [...buildings, ...(detail ? [] : campus.water || []), ...entries.map(([, g]) => [g.x, g.z, g.w, g.d])];
+      const downtownWater = campus.eola?.water ?? [];
+      const schematicWater = detail || campus.eola ? [] : campus.water || [];
+      const occupied = [...buildings, ...schematicWater];
       if (s) occupied.push(...s.tailgates.map(([x, z]) => [x, z, 31, 26]));
       const plans=Object.entries(campus.landmarks);
       const stadiumOutline=detail?.footprints?.stadium;
       if (stadiumOutline) ParkingLandscape.fill(THREE, art, stadiumOutline, .075, 0x65726a);
-      const plansAndStadium=[...plans.map(([,p])=>p.polygon), ...(stadiumOutline?[stadiumOutline]:[])];
-      const reservedPlans=plansAndStadium.map(polygon=>({polygon,
-        minX:Math.min(...polygon.map(p=>p[0])), maxX:Math.max(...polygon.map(p=>p[0])),
-        minZ:Math.min(...polygon.map(p=>p[1])), maxZ:Math.max(...polygon.map(p=>p[1]))}));
+      const reservedPlans=[...plans.map(([,p])=>p), ...(stadiumOutline?[{polygon:stadiumOutline}]:[]),
+        ...campus.contextBuildings, ...downtownWater, ...entries.map(([,g])=>g)].map(plan=>({...plan,
+        minX:Math.min(...plan.polygon.map(p=>p[0])), maxX:Math.max(...plan.polygon.map(p=>p[0])),
+        minZ:Math.min(...plan.polygon.map(p=>p[1])), maxZ:Math.max(...plan.polygon.map(p=>p[1]))}));
       if (campus.waterTower) {
         const {x, z, diameter} = campus.waterTower;
         occupied.push([x, z, diameter, diameter]);
       }
       const segments = [];
-      function stroke(a, b, y, width, color, extend = 0, portal) {
-        let area = ParkingMapLayout.roadArea(a, b, width, extend, campus.size, [cx, cz]);
-        if (portal) area = ParkingMapLayout.clipEdge(area, portal.axis, portal.edge, -portal.sign);
+      const core = {size:campus.size,center:[cx,cz]};
+      function stroke(a, b, y, width, color, extend = 0, portal, section = core) {
+        let area = ParkingMapLayout.roadArea(a, b, width, extend, section.size, section.center);
+        if (portal) area = ParkingMapLayout.clipPortal(area, portal);
         streetArt.polygon(area, y, color);
       }
-      function road(path, {width, paint, lanes}, portal) {
+      function road(path, {width, paint, lanes}, portal, section = core) {
         const secondary = paint === 'access';
         const {shoulder, pavement} = ParkingMapLayout.roadBands({width, paint});
         for (let i = 1; i < path.length; i++) {
           const a = path[i - 1], b = path[i];
           const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
           if (len < 1e-6) continue;
-          segments.push({ a, b, len, width, secondary });
+          if (section === core) segments.push({ a, b, len, width, secondary });
           const cap = i === path.length - 1 ? portal : null;
-          stroke(a, b, .06, shoulder.width, 0x53645b, shoulder.extend, cap);
-          stroke(a, b, secondary ? .14 : .12, pavement.width, secondary ? 0x3d4b45 : 0x35484b, pavement.extend, cap);
+          stroke(a, b, .06, shoulder.width, 0x53645b, shoulder.extend, cap, section);
+          stroke(a, b, secondary ? .14 : .12, pavement.width, secondary ? 0x3d4b45 : 0x35484b, pavement.extend, cap, section);
           const point = (t, side) => [mix(a[0], b[0], t) + (b[1] - a[1]) / len * side,
             mix(a[1], b[1], t) - (b[0] - a[0]) / len * side];
           const line = (side, color, dashed, thickness = .22) => {
             if (!dashed) {
-              stroke(point(0, side), point(1, side), .17, thickness, color);
+              stroke(point(0, side), point(1, side), .17, thickness, color, 0, null, section);
               return;
             }
             const count = Math.max(1, Math.floor(len / 13));
             for (let j = 0; j < count; j++) {
               const t = (j + .5) / count, half = Math.min(.23 / count, 3 / len);
-              stroke(point(t - half, side), point(t + half, side), .17, thickness, color);
+              stroke(point(t - half, side), point(t + half, side), .17, thickness, color, 0, null, section);
             }
           };
           if (secondary) continue;
@@ -328,9 +507,12 @@
       }
       for (const [i, path] of ParkingTraffic.streetPaths(campus).entries()) road(path,
         ParkingTraffic.roadStyle(campus, i));
+      for (const district of campus.outerStreets ?? []) for (const [i,path] of district.roads.entries()) {
+        road(path,ParkingTraffic.roadStyle(district,i),null,district);
+      }
       for (const [, g] of entries) if (g.access) road(g.access, ParkingTraffic.DRIVEWAY, ParkingTraffic.garagePortal(g));
       for (const pocket of pockets) {
-        road(pocket.points, {width: pocket.width, lanes: 1, paint: 'access'});
+        road(pocket.points, {width: pocket.width, lanes: 1, paint: 'access'}, pocket.portal);
         const a = pocket.points.at(-2), b = pocket.points.at(-1);
         if (!a || !b) continue;
         const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz);
@@ -344,14 +526,20 @@
         if (clipped(x, z, margin) || landscape?.reserved(x,z,margin) || ParkingGreek.reserve(houses,x,z,margin) || greek?.district.walk.reserve(x,z,margin) ||
           ParkingSurfaceLots.reserve(lots,x,z,margin) || reservedPlans.some(p=>
           x+margin>p.minX && x-margin<p.maxX && z+margin>p.minZ && z-margin<p.maxZ &&
-          ParkingMapLayout.polygonOverlapArea(p.polygon,[[x-margin,z-margin],[x+margin,z-margin],[x+margin,z+margin],[x-margin,z+margin]])>.01) || occupied.some(([ox, oz, ow, od]) =>
+          ParkingMapLayout.buildingOverlapArea(p,[[x-margin,z-margin],[x+margin,z-margin],[x+margin,z+margin],[x-margin,z+margin]])>.01) || occupied.some(([ox, oz, ow, od]) =>
           Math.abs(x - ox) < ow / 2 + margin && Math.abs(z - oz) < od / 2 + margin)) return true;
+        if (streetSignals?.records.some(({approach:{x:sx,z:sz,dx,dz,width}})=>{
+          const curb=width/2+1;
+          return Math.hypot(x-sx-dz*curb,z-sz+dx*curb)<margin+1;
+        })) return true;
         return segments.some(({ a, b, len, width }) => {
           const t = clamp(((x - a[0]) * (b[0] - a[0]) + (z - a[1]) * (b[1] - a[1])) / (len * len), 0, 1);
           return Math.hypot(x - mix(a[0], b[0], t), z - mix(a[1], b[1], t)) < width / 2 + margin;
         });
       }
-      for (const [x, z, bw, bd] of detail ? [] : campus.water || []) {
+      for (const polygon of campus.eola?.grounds ?? []) ParkingLandscape.fill(THREE,art,polygon,.022,0x4b714e);
+      for (const {polygon} of downtownWater) ParkingLandscape.fill(THREE,art,polygon,.082,0x2d7181);
+      for (const [x, z, bw, bd] of schematicWater) {
         box(x, 0.01, z, bw + u * 0.65, u * 0.1, bd + u * 0.65, 0x35675e);
         box(x, u * 0.12, z, bw, u * 0.04, bd, 0x205358);
         for (let i = 0; i < 24; i++) {
@@ -360,7 +548,28 @@
         }
       }
       for (const [id,plan] of plans) {
-        if (id !== 'arena' || !arena) stage.add(ParkingLandscape.buildLandmark(THREE,makeBatch(),lampsAtNight,id,plan));
+        if (id !== 'arena' || !arena)
+          stage.add(ParkingLandscape.buildLandmark(THREE,makeBatch(),lampsAtNight,id,plan));
+      }
+      if (campus.contextBuildings.length) {
+        const buildingArt = makeBatch(), downtown=Boolean(campus.eola);
+        const hec = campus.contextBuildings.find(plan => plan.id === engineeringCenterId);
+        if (hec) {
+          engineeringCenter = buildEngineeringCenter(THREE,hec,ParkingLandscape,environmentTint);
+          stage.add(engineeringCenter.mesh);
+        }
+        const context = hec ? campus.contextBuildings.filter(plan => plan !== hec) : campus.contextBuildings;
+        const panes=ParkingLandscape.drawBuildings(THREE,buildingArt,lampsAtNight,context,
+          {downtown,academic:Boolean(detail)});
+        if (hec) panes.push(...engineeringCenter.panes);
+        const mesh=buildingArt.mesh();
+        mesh.name=campus.eola ? 'Mapped Downtown buildings' : 'Mapped Main Campus buildings';
+        stage.add(mesh);
+        if (panes.length) {
+          buildingWindows=ParkingLandscape.buildBuildingWindows(THREE,panes,
+            {name:downtown?'Downtown lit windows':'Main Campus lit windows'});
+          stage.add(buildingWindows.mesh);
+        }
       }
       for (const [i, building] of buildings.entries()) {
         if (customBuildings.has(building)) continue;
@@ -399,24 +608,35 @@
           u * (0.11 + rng() * 0.42), [0x285040, 0x234539, 0x305945, 0x234b3c][i % 4]);
       }
       const trees = [];
+      if(landscape) {
+        const grove=makeBatch();
+        landscape.drawCypress(grove,blocked);
+        const canopy=grove.mesh(); canopy.name='Student Union · Cypress Dome trees';
+        stage.add(canopy);
+      }
       const groves = [...(landscape?.woods ?? []), ...Array.from({ length: 18 }, () => [cx + (rng() - 0.5) * w, cz + (rng() - 0.5) * d])];
+      const treeArt=makeBatch();
       for (let i = 0; i < (detail ? 1150 : 950) && trees.length < (detail ? 255 : 185); i++) {
         const [gx, gz] = groves[i % groves.length];
         const x = i % 4 ? gx + (rng() - 0.5) * w * 0.22 : cx + (rng() - 0.5) * w;
         const z = i % 4 ? gz + (rng() - 0.5) * d * 0.22 : cz + (rng() - 0.5) * d;
-        const s = u * ((detail ? .48 : .70) + rng() * .67);
-        if (blocked(x, z, s * (detail ? 1.32 : 1.49)) || trees.some(([tx, tz]) => Math.hypot(x - tx, z - tz) < u * (detail ? 2.05 : 2.7))) continue;
+        const s = sceneryTreeScale(u,Boolean(detail),rng());
+        const clearance=s * (detail ? 1.32 : 1.49);
+        if (landscape?.cypressArea(x,z,clearance) || blocked(x, z, clearance) || trees.some(([tx, tz]) => Math.hypot(x - tx, z - tz) < u * (detail ? 2.05 : 2.7))) continue;
         trees.push([x, z]);
         const shades = [0x3b7554, 0x427e55, 0x4b8961, 0x316c53, 0x51865d, 0x3f785b];
         const color = shades[Math.floor(rng() * shades.length)];
-        box(x + s * 0.45, u * 0.017, z + s * 0.50, s * 2, u * 0.016, s * 1.65, 0x1b382d, 0.23);
-        box(x, 0, z, s * 0.27, s * 1.5, s * 0.29, 0x5d6548);
-        box(x, s * 0.92, z, s * 1.78, s * 1.05, s * 1.53, scaleColor(color, 0.82));
-        box(x - s * 0.18, s * 1.33, z - s * 0.08, s * 1.44, s * 1.14, s * 1.28, color);
-        box(x - s * 0.27, s * 2.13, z - s * 0.17, s * 0.77, s * 0.63, s * 0.83, scaleColor(color, 1.23));
-        if (i % 3 === 0) box(x + s * 0.67, s * 1.38, z + s * 0.12, s * 0.67, s * 0.69, s * 0.87, scaleColor(color, 0.91));
+        treeArt.box(x + s * 0.45, u * 0.017, z + s * 0.50, s * 2, u * 0.016, s * 1.65, 0x1b382d, 0.23);
+        treeArt.box(x, 0, z, s * 0.27, s * 1.5, s * 0.29, 0x5d6548);
+        treeArt.box(x, s * 0.92, z, s * 1.78, s * 1.05, s * 1.53, scaleColor(color, 0.82));
+        treeArt.box(x - s * 0.18, s * 1.33, z - s * 0.08, s * 1.44, s * 1.14, s * 1.28, color);
+        treeArt.box(x - s * 0.27, s * 2.13, z - s * 0.17, s * 0.77, s * 0.63, s * 0.83, scaleColor(color, 1.23));
+        if (i % 3 === 0) treeArt.box(x + s * 0.67, s * 1.38, z + s * 0.12, s * 0.67, s * 0.69, s * 0.87, scaleColor(color, 0.91));
       }
+      const sceneryTrees=treeArt.mesh(); sceneryTrees.name='Campus scenery trees';
+      stage.add(sceneryTrees);
       const lamps = [], pools = [];
+      const streetFixtures = makeBatch();
       for (const { a, b, len, width, secondary } of segments) {
         if (secondary || len < u * .9) continue;
         const n = Math.ceil(len / (u * 5));
@@ -430,17 +650,21 @@
           if (!site) continue;
           const [x,z] = site;
           lamps.push([x, z]);
-          const lx = mix(x, rx, .36), lz = mix(z, rz, .36);
+          const reach = 1.25 / Math.hypot(rx-x,rz-z);
+          const lx = mix(x, rx, reach), lz = mix(z, rz, reach);
           const yaw = Math.atan2(lx-x, lz-z), armLength = Math.hypot(lx-x,lz-z);
-          box(x, 0, z, u * .27, u * .10, u * .27, 0x58685a);
-          box(x, 0, z, u * .095, u * 1.41, u * .095, 0x91947b);
-          box(mix(x,lx,.5), u * 1.39, mix(z,lz,.5), u * .105, u * .075, armLength, 0x91947b, yaw);
-          box(lx, u * 1.36, lz, u * .27, u * .14, u * .37, 0x8d8d6f, yaw);
-          lampsAtNight.box(lx, u * 1.347, lz, u * .30, u * .12, u * .39, 0xffdfa0, yaw);
-          pools.push([mix(lx,rx,.48), GROUND_GLOW_Y, mix(lz,rz,.48), u * 1.85, u * 1.85]);
+          streetFixtures.box(x, 0, z, .55, .28, .55, 0x58685a);
+          streetFixtures.box(x, 0, z, .28, 6.1, .28, 0x91947b);
+          streetFixtures.box(mix(x,lx,.5), 5.92, mix(z,lz,.5), .21, .19, armLength, 0x91947b, yaw);
+          streetFixtures.box(lx, 5.77, lz, .54, .30, .95, 0x8d8d6f, yaw);
+          lampsAtNight.box(lx, 5.72, lz, .55, .11, .97, 0xffdfa0, yaw);
+          pools.push([mix(lx,rx,.38), GROUND_GLOW_Y, mix(lz,rz,.38), 13, 13]);
         }
       }
       stage.add(art.mesh());
+      const fixtures=streetFixtures.mesh();
+      fixtures.name='Streetlamp fixtures';
+      stage.add(fixtures);
       const streets = streetArt.mesh();
       streets.name = 'Road surface clipped to map boundary';
       stage.add(streets);
@@ -453,17 +677,26 @@
       stage.add(duskLights, streetPools);
     }
 
-    function buildGarageLights(id, g) {
-      const u = unit, levels = ParkingDecks.levelsFor(g.h, u), step = g.h / levels;
+    const garageYaw = ({dx,dz}) => -Math.atan2(dz,dx);
+    function garageBox(art, wall, along, inset, y, w, h, d, color) {
+      const [x,z] = ParkingDecks.wallPoint(wall,along,inset);
+      art.box(x,y,z,w,h,d,color,garageYaw(wall));
+    }
+
+    function buildGarageLights(id, {levels,step,floor,walls,isEntry}) {
       const lamps = batch(THREE), windowSpill = [];
-      for (let floor = 0; floor < levels; floor++) for (const sign of [-1, 1]) for (const fraction of [-.3, 0, .3]) {
-        const y = u * .25 + (floor + .79) * step;
-        lamps.box(g.x + fraction * g.w, y, g.z + sign * g.d * .487, u * .41, u * .10, u * .084, 0xffd88c);
-        lamps.box(g.x + sign * g.w * .485, y, g.z + fraction * g.d, u * .084, u * .10, u * .41, 0xffd88c);
-      }
-      for (const sign of [-1, 1]) for (const fraction of [-.3, 0, .3]) {
-        windowSpill.push([g.x + fraction * g.w, GROUND_GLOW_Y, g.z + sign * (g.d / 2 + 2), g.w * .21, 9]);
-        windowSpill.push([g.x + sign * (g.w / 2 + 2), GROUND_GLOW_Y, g.z + fraction * g.d, 9, g.d * .21]);
+      for (const [side,wall] of walls.entries()) {
+        if (wall.length < 9) continue;
+        const count = Math.ceil(wall.length/22);
+        for (let j=0; j<count; j++) {
+          const along = (j+.5)*wall.length/count;
+          for (let level=0; level<levels-1; level++) {
+            if (!level && isEntry(side,along,4.5)) continue;
+            garageBox(lamps,wall,along,.47,floor(level)+step-1.02,2.75,.28,.51,0xffd88c);
+          }
+          const [x,z] = ParkingDecks.wallPoint(wall,along,-1.9);
+          windowSpill.push([x,GROUND_GLOW_Y,z,wall.length/count*.65,5.8,garageYaw(wall)]);
+        }
       }
       const windows = lamps.mesh(), spill = groundGlow(`Garage window spill · ${id}`, windowSpill, 0xffd88c);
       windows.name = `Garage window lights · ${id}`;
@@ -475,75 +708,98 @@
       return {windows, spill};
     }
 
-    function buildGarage(g, selected) {
-      const art = makeBatch(), { box } = art;
-      const { x, z, w: gw, d: gd, h } = g;
-      const u = unit, y = u * 0.25;
-      const levels = ParkingDecks.levelsFor(h, u), step = h / levels;
-      const trim = selected ? GOLD : 0xc69451, fascia = selected ? 0xce9250 : 0x9d7347;
-      box(x, 0.1, z, gw, u * 0.17, gd, 0x59604d);
-      // Recessed masonry and actual gaps between stacked decks read from every angle.
-      box(x, y, z, gw * 0.79, h * 0.93, gd * 0.75, 0x38423b);
-      const pillar = Math.max(u * 0.25, Math.min(gw, gd) * 0.044);
-      for (let i = 0; i <= levels; i++) {
-        const yy = y + i * step;
-        box(x, yy, z, gw, step * 0.22, gd, fascia);
-        box(x, yy + step * 0.22, z, gw, step * 0.11, gd, trim);
-        if (i === levels) break;
-        for (const sign of [-1, 1]) {
-          for (let j = 0; j < 6; j++) {
-            const px = x + gw * (j / 5 - 0.5) * 0.92;
-            const pz = z + gd * (j / 5 - 0.5) * 0.92;
-            box(px, yy, z + sign * gd * 0.45, pillar, step, pillar, 0xab8051);
-            if (j > 0 && j < 5) box(x + sign * gw * 0.46, yy, pz, pillar, step, pillar, 0xa47a4c);
-            if ((i + j) % 3 === 0 && j !== 5) {
-              box(px + gw * 0.08, yy + step * 0.71, z + sign * gd * 0.377, pillar * 1.8, step * 0.09, pillar * 0.21, 0x7a694c);
-              box(x + sign * gw * 0.398, yy + step * 0.71, pz + gd * 0.08, pillar * 0.21, step * 0.09, pillar * 1.8, 0x7a694c);
-            }
+    const garagePalettes = {
+      A:[0xbab09b,0x987c64], B:[0xb6ad99,0xaa8f75], C:[0xbcb6a6,0xa99e8b],
+      D:[0xb8ad94,0xa1866d], H:[0x997060,0x936550], I:[0xc0b8a4,0xa3977c],
+      Libra:[0xd2ad78,0xb9875a], Amelia:[0xafa89b,0x928b7d], Parramore:[0xd0d1c9,0x838c8f],
+    };
+    function buildGarage(id, {polygon,access}, {levels,step,floor,walls,cores,slots,stallWidth,stallDepth,isEntry}, selected) {
+      const art = makeBatch(), {box,quad} = art;
+      const [concrete,masonry] = garagePalettes[id];
+      const trim = selected ? GOLD : scaleColor(concrete,1.12), roof = floor(levels-1);
+      const winding = Math.sign(ParkingMapLayout.signedArea(polygon));
+      for (let level=0; level<levels; level++) ParkingLandscape.fill(THREE,art,polygon,floor(level),
+        level===levels-1 ? 0x7b807b : 0x606760);
+      for (const [side,wall] of walls.entries()) {
+        const {a,b,length,nx,nz} = wall;
+        const face = (start,end,low,high,color) => {
+          if (end-start<.02) return;
+          const [x,z] = start===0 ? a : ParkingDecks.wallPoint(wall,start);
+          const [u,v] = end===length ? b : ParkingDecks.wallPoint(wall,end);
+          const p = [[x,low,z],[x,high,z],[u,high,v],[u,low,v]];
+          quad(...(winding>0 ? p : p.reverse()),scaleColor(color,.86+.14*(nx+nz)/Math.SQRT2));
+        };
+        for (let level=0; level<levels; level++) {
+          const yy = floor(level), roofEdge=level===levels-1, belt=roofEdge ? 1.00 : step*(id==='Libra' ? .28 : .20);
+          face(0,length,yy-(level ? .33 : .22),yy,concrete);
+          if (level) {
+            face(0,length,yy,yy+belt,concrete);
+            face(0,length,yy+belt,yy+belt+.13,trim);
+          }
+        }
+        if (length<4) continue;
+        const count = Math.max(1,Math.round(length/(id==='Parramore' ? 5.4 : 8.7)));
+        for (let j=0; j<count; j++) {
+          const along = (j+.5)*length/count;
+          const pier = id==='Parramore' ? .98 : id==='Libra' || id==='H' ? 1.7 : 1.28;
+          for (let level=0; level<levels-1; level++) {
+            if (!level && isEntry(side,along,5.25)) continue;
+            garageBox(art,wall,along,.50,floor(level),pier,step,.94,masonry);
+          }
+          if (id==='Parramore') {
+            garageBox(art,wall,along,.10,floor(1),pier*.52,roof-floor(1)+1.62,.18,0x687579);
+          }
+        }
+        if (length>25) {
+          const along = length*.48;
+          garageBox(art,wall,along,.75,roof+1.06,.23,2.5,.23,0x535e5b);
+          garageBox(art,wall,along,1.06,roof+3.47,.38,.18,.81,0xb6b9a6);
+        }
+        if (selected && length>9) {
+          garageBox(art,wall,4,.22,roof+1.17,6,.19,.38,GOLD);
+          garageBox(art,wall,length-4,.22,roof+1.17,6,.19,.38,GOLD);
+        }
+      }
+      for (const {x,z,w,d,yaw} of cores) {
+        const raised = id==='Libra' || id==='H' ? 4 : 2.9;
+        box(x,.34,z,w,roof-.34+raised,d,masonry,yaw);
+        box(x,roof+raised,z,w+.35,.29,d+.35,trim,yaw);
+        // Brick circulation towers and their raised metal caps are visible above the parking deck.
+        if (id==='Libra' || id==='H') {
+          const corner = (a,b,y) => [x+Math.cos(yaw)*a+Math.sin(yaw)*b,y,z-Math.sin(yaw)*a+Math.cos(yaw)*b];
+          const eaves = [[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>corner(a*(w+.35)/2,b*(d+.35)/2,roof+raised+.29));
+          for (const [i,p] of eaves.entries()) {
+            const tip = corner(0,0,roof+raised+1.18);
+            quad(eaves[(i+1)%4],p,tip,tip,0x6a6c61);
           }
         }
       }
-      const roof = y + h + step * 0.34;
-      box(x, roof, z, gw * 0.94, u * 0.12, gd * 0.93, selected ? 0x8c7453 : 0x706451);
-      for (const sign of [-1, 1]) {
-        box(x, roof, z + sign * gd * 0.475, gw * 0.97, u * 0.27, pillar * 0.57, trim);
-        box(x + sign * gw * 0.475, roof, z, pillar * 0.57, u * 0.27, gd * 0.97, trim);
-        for (let j = 0; j <= 8; j++) {
-          box(x + gw * 0.09 * (j - 4), roof + u * 0.13, z + sign * gd * 0.332,
-            u * 0.16, u * 0.025, gd * 0.185, 0xd5bc88);
-        }
-        box(x, roof + u * 0.13, z + sign * gd * 0.25, gw * 0.72, u * 0.025, u * 0.16, 0xc5a97d);
+      for (const {side,level,along,inset} of slots) if (level===levels-1) {
+        garageBox(art,walls[side],along-stallWidth/2,inset,roof+.03,.17,.018,stallDepth,0xc8c6aa);
       }
-      for (let j = -2; j <= 2; j++) box(x + j * gw * 0.123, roof + u * 0.132, z, gw * 0.055, u * 0.025, u * 0.15, 0xc4a876);
-      box(x - gw * 0.342, roof, z + gd * 0.32, gw * 0.19, u * 0.71, gd * 0.20, 0xaa8655);
-      box(x - gw * 0.342, roof + u * 0.71, z + gd * 0.32, gw * 0.205, u * 0.14, gd * 0.22, trim);
-      if (selected) {
-        for (const a of [-1, 1]) for (const b of [-1, 1]) {
-          const edgeX = gw * .46, edgeZ = gd * .46, edgeY = roof + u * .29;
-          const leg = Math.min(u * 1.3, gw * .24, gd * .24);
-          box(x + a * (edgeX - leg / 2), edgeY, z + b * edgeZ, leg, u * .045, u * .12, GOLD);
-          box(x + a * edgeX, edgeY, z + b * (edgeZ - leg / 2), u * .12, u * .045, leg, GOLD);
-        }
+      const portal = ParkingTraffic.garagePortal({polygon,access});
+      if (portal) {
+        const {wall,point} = portal, along=(point[0]-wall.a[0])*wall.dx+(point[1]-wall.a[1])*wall.dz;
+        const width = Math.min(wall.length,9), mid = clamp(along,width/2,wall.length-width/2);
+        garageBox(art,wall,mid,.16,floor(1)-.60,width,.30,.25,id==='Parramore' ? 0x4b619a : 0x606867);
       }
-      return art.mesh();
+      const mesh = art.mesh();
+      mesh.name = `${selected?'Focused garage':'Garage'} · ${id}`;
+      return mesh;
     }
 
-    function buildGarageGlow(id, {x,z,w,d,h}) {
-      const u = unit, levels = ParkingDecks.levelsFor(h, u), step = h / levels;
+    function buildGarageGlow(id, {levels,step,floor,walls}) {
       const bars = batch(THREE), halos = [], spill = [];
-      const roof = u * .25 + h + step * .34;
-      for (const sign of [-1,1]) {
-        bars.box(x, roof + u * .273, z + sign * d * .475, w * .92, u * .08, u * .13, 0xffffff);
-        bars.box(x + sign * w * .475, roof + u * .273, z, u * .13, u * .08, d * .92, 0xffffff);
-        for (let i = 0; i < levels; i++) {
-          const y = u * .25 + (i + .29) * step;
-          bars.box(x, y, z + sign * d * .50, w * .93, u * .061, u * .061, 0xffffff);
-          bars.box(x + sign * w * .50, y, z, u * .061, u * .061, d * .93, 0xffffff);
-        }
-        spill.push([x, GROUND_GLOW_Y, z + sign * (d / 2 + 3), w * .64, 15]);
-        spill.push([x + sign * (w / 2 + 3), GROUND_GLOW_Y, z, 15, d * .64]);
-        halos.push([x, roof + u * .39, z + sign * d * .46, w * .55, u * .77]);
-        halos.push([x + sign * w * .46, roof + u * .39, z, u * .77, d * .55]);
+      const roof = floor(levels-1);
+      for (const wall of walls) {
+        const {length} = wall;
+        if (length < 2.2) continue;
+        garageBox(bars,wall,length/2,.16,roof+1.14,length-.8,.21,.31,0xffffff);
+        for (let i=1; i<levels-1; i++) garageBox(bars,wall,length/2,-.09,floor(i)+step*.13,length-.7,.16,.18,0xffffff);
+        if (length < 12) continue;
+        const [x,z] = ParkingDecks.wallPoint(wall,length/2,-2.1), angle = garageYaw(wall);
+        spill.push([x,GROUND_GLOW_Y,z,length*.56,7.5,angle]);
+        halos.push([x,roof+1.35,z,length*.55,5.5,angle]);
       }
       const rails = bars.mesh(), haze = glowMesh(THREE, halos, 0xffffff);
       const ground = groundGlow(`Garage status spill · ${id}`, spill, 0xffffff);
@@ -585,8 +841,7 @@
       }
     }
 
-    function buildParkedCars(id, garage) {
-      const {slots} = ParkingDecks.plan(id, garage, unit);
+    function buildParkedCars(id, {slots}) {
       const art = makeBatch(), {box} = art;
       for (const {x, z, y, width: w, length: d, height: h, color, yaw} of slots) {
         box(x, y, z, w * .89, h * .35, d * .85, 0x27322f, yaw);
@@ -612,46 +867,7 @@
       }
     }
 
-    function buildWaterTower({x, z, height, diameter, foundation}) {
-      const art = makeBatch(), {box, quad} = art;
-      const radius = diameter / 2;
-      const profile = [[.01,.20], [.04,.20], [.06,.16], [.61,.16], [.66,.21], [.72,.50],
-        [.79,.85], [.84,.98], [.89,1], [.94,.92], [.98,.60], [1,.09]];
-      const sides = 16, step = TAU / sides;
-      const point = (angle, y, r) => [x + Math.sin(angle) * r, height * y, z + Math.cos(angle) * r];
-      box(x, .01, z, foundation, .72, foundation, 0x566457);
-      for (let band = 1; band < profile.length; band++) {
-        const [y0, r0] = profile[band - 1], [y1, r1] = profile[band];
-        for (let i = 0; i < sides; i++) {
-          const a = i * step, b = a + step;
-          const light = .83 + .17 * Math.cos((a + b) / 2 - .72);
-          const color = scaleColor(band <= 3 ? 0xd8e0d7 : 0xf2f0de, light);
-          quad(point(a, y0, r0 * radius), point(b, y0, r0 * radius),
-            point(b, y1, r1 * radius), point(a, y1, r1 * radius), color);
-        }
-      }
-      box(x, height * .997, z, diameter * .11, 1.4, diameter * .11, 0xcbd4c8);
-      // Lettering follows the tank's curve; small block glyphs match the diorama's pixel scale.
-      const glyphs = ['101/101/101/101/111', '111/100/100/100/111', '111/100/110/100/100'];
-      const paint = (angle, y) => {
-        const i = profile.findIndex(([h]) => y <= h);
-        const [a, ra] = profile[i - 1], [b, rb] = profile[i];
-        return point(angle, y, radius * mix(ra, rb, (y - a) / (b - a)) + .18);
-      };
-      for (const face of [.72, .72 + Math.PI]) for (const [letter, glyph] of glyphs.entries()) {
-        for (const [row, bits] of glyph.split('/').entries()) for (const [col, bit] of [...bits].entries()) {
-          if (bit !== '1') continue;
-          const a = face + (letter * 4 + col - 5.5) * .141, b = a + .14;
-          const top = .926 - row * .017, bottom = top - .0169;
-          quad(paint(a, bottom), paint(b, bottom), paint(b, top), paint(a, top), 0x1d292a);
-        }
-      }
-      const mesh = art.mesh();
-      mesh.name = 'Water Tower';
-      return mesh;
-    }
-
-    function makeCar(inbound, color = inbound ? IN : OUT, spill = true) {
+    function makeCarBody(color) {
       const art = batch(THREE, vehicleTint), { box } = art;
       const {width: w, length: d, height: h} = ParkingTraffic.CAR;
       box(0, 0, 0, w * .96, .10, d * .94, 0x182928);
@@ -662,7 +878,12 @@
         box(sign * w * .32, h * .25, d * .475, .42, .26, d * .05, 0xfff1c4);
         box(sign * w * .32, h * .22, -d * .475, .38, .22, d * .05, 0xe85853);
       }
-      const mesh = art.mesh();
+      return art.mesh();
+    }
+
+    function makeCar(_inbound, color, spill = true) {
+      const mesh = makeCarBody(color);
+      const {width: w, length: d, height: h} = ParkingTraffic.CAR;
       const lamps = batch(THREE), brake = batch(THREE);
       for (const sign of [-1, 1]) {
         lamps.box(sign * w * .32, h * .25, d * .497, .42, .26, .04, 0xffedba);
@@ -701,23 +922,23 @@
     }
 
     function traffic(clock) {
-      let used = 0;
-      for (const position of Number.isFinite(clock) ? journeys?.at(clock) ?? [] : []) {
-        let car = cars[used++];
-        if (!car) {
-          car = { in: makeCar(true), out: makeCar(false) };
-          cars.push(car);
-          vehicles.add(car.in, car.out);
+      for (const pool of streetCarPools.values()) pool.used = 0;
+      const positions = Number.isFinite(clock) ? journeys?.at(clock) ?? [] : [];
+      streetCars = positions.map(position => {
+        // Paint follows trip identity, not the direction or mesh pool slot.
+        const color = ParkingDecks.paintFor(position.key);
+        if (!streetCarPools.has(color)) streetCarPools.set(color, {meshes:[], used:0});
+        const pool = streetCarPools.get(color), i = pool.used++;
+        if (!pool.meshes[i]) {
+          const mesh = pool.meshes[i] = makeCar(false,color);
+          mesh.name = 'Street traffic car';
+          vehicles.add(mesh);
         }
-        const inbound = position.direction === 'in';
-        const mesh = inbound ? car.in : car.out;
-        (inbound ? car.out : car.in).visible = false;
-        poseCar(mesh, position, CAR_Y, true);
-        car.state = position;
-      }
-      for (let i = used; i < cars.length; i++) {
-        cars[i].in.visible = cars[i].out.visible = false;
-        cars[i].state = null;
+        poseCar(pool.meshes[i], position, CAR_Y, true);
+        return {...position,color};
+      });
+      for (const {meshes,used} of streetCarPools.values()) {
+        for (let i=used; i<meshes.length; i++) meshes[i].visible = false;
       }
     }
 
@@ -761,7 +982,12 @@
         const { g, button, code } = rec;
         const active = rec.id === focused;
         v.set(g.x, g.h + unit * 1.02, g.z).project(camera);
-        const x = (v.x + 1) * width / 2, y = (1 - v.y) * height / 2;
+        const x = (v.x + 1) * width / 2;
+        let y = (1 - v.y) * height / 2;
+        if (active) for (const [px,pz] of g.polygon) {
+          v.set(px,g.h+4,pz).project(camera);
+          y = Math.min(y,(1-v.y)*height/2);
+        }
         const show = x > 0 && x < width && y > 12 && y < height;
         button.hidden = !show;
         button.style.display = show ? 'flex' : 'none';
@@ -796,7 +1022,8 @@
         (Math.abs(r.x) * bw + Math.abs(r.z) * bd) / aspect);
       const g = focusBounds();
       const overview = eola && ParkingEolaScene.overview;
-      const fitHeight = g ? Math.max(extent * 0.22, fit(g.w, g.h, g.d) * 1.59) : overview ?
+      const fitHeight = focused === 'hec' ? fit(g.w, g.h, g.d) * 1.26 :
+        g ? Math.max(extent * 0.22, fit(g.w, g.h, g.d) * 1.59) : overview ?
         fit(overview.w,overview.h,overview.d)*1.09 :
         fit(w + unit * 2.8, top + unit * 5, d + unit * 2.8) * (aspect > 1.7 ? 1.065 : 1.11);
       viewHeight = fitHeight / zoom;
@@ -838,10 +1065,18 @@
       incidentFocus = id === 'highway-incident' && crash ? {x:crash.x,z:crash.z,w:190,d:155,h:92,targetY:crash.y+23} : null;
       focused = keys.has(id) || (['stadium','scoreboard'].includes(id) && stadium) || (id === 'mall' && mall) || (id === 'greek' && greek) ||
         (id === 'highway' && highway) || (id === 'eola' && eola) || (id === 'arena' && arena) ||
+        (id === 'hec' && engineeringCenter) ||
         (id === 'surface-lot' && lotIndex>=0) || incidentFocus || walkFocus ? id : null;
       const g = focusBounds();
       zoom = 1;
+      if (keys.has(focused)) {
+        const {normal:[nx,nz]} = ParkingTraffic.garagePortal(g);
+        yaw = Math.atan2(nx,nz) + .44;
+        pitch = .70;
+        zoom = 1.26;
+      }
       if (focused === 'mall') { yaw = -.32; pitch = 1.10; }
+      if (focused === 'hec') { yaw = g.yaw; pitch = .45; }
       if (focused === 'greek') { yaw = .55; pitch = .88; zoom = 1.39; }
       if (focused === 'greek-walk') { yaw = .37; pitch = .94; zoom = 2.5; }
       if (focused === 'highway') { yaw = .29; pitch = .80; zoom = 1.31; }
@@ -850,7 +1085,6 @@
       if (focused === 'eola') { yaw = -.19; pitch = .92; zoom = 1.28; }
       if (focused === 'scoreboard') { yaw = .08; pitch = .43; zoom = 4.7; }
       if (focused === 'arena') { yaw = -.79; pitch = 1.06; zoom = 1.7; }
-      arena?.setFocused(focused === 'arena');
       if (g) target.set(g.x, g.targetY ?? g.h * 0.47, g.z);
       else if (eola) target.set(ParkingEolaScene.overview.x, 34, ParkingEolaScene.overview.z);
       else target.set(cx, (top - unit * 3.2) * 0.48, cz);
@@ -876,16 +1110,18 @@
 
     function setCampus(source) {
       clear(stage); clear(vehicles);
-      duskLights = streetPools = null;
+      duskLights = buildingWindows = streetPools = null;
       for (const { button } of keys.values()) button.remove();
       stadium = arena = null;
+      engineeringCenter = null;
       mall = null;
       greek = null;
       highway = board = flag = null;
       eola = null;
       surfaceLots = null;
+      streetSignals = null;
       lotIndex = -1;
-      keys.clear(); cars.length = 0;
+      keys.clear(); streetCarPools.clear(); streetCars = [];
       samples = null; phase = 0;
       routes = {};
       journeys = null;
@@ -902,16 +1138,22 @@
         const {campus, routes: preparedRoutes, turnPockets, surfaceModel, corridors} = campusLayouts.get(source);
         if (campus.expressway) board = ParkingHighway.board;
         routes = preparedRoutes;
-        // Vertically exaggerate the garages so tier silhouettes survive the low-res overview.
-        const entries = Object.entries(campus.garages || {}).map(([id, g]) => [id, { ...g, h: g.h * 2.6 }]);
+        const entries = Object.entries(campus.garages);
         [cx, cz] = worldCenter(campus, entries);
-        journeys = ParkingTraffic.createJourneys(routes, campus.greekRow ? {
-          crossingBlocked: (pose,clock)=>greek?.district.walk.blocksTraffic(greekWins,pose,clock),
-        } : undefined);
+        const signals = ParkingTraffic.signalApproaches(campus,routes);
+        if (signals.length) {
+          streetSignals = buildStreetSignals(THREE,signals,ParkingTraffic.signalPhase);
+          stage.add(streetSignals.group);
+        }
+        journeys = ParkingTraffic.createJourneys(routes, {
+          signals,
+          crossingBlocked: (pose,clock)=>surfaceModel.blocksTraffic(pose,clock) ||
+            greek?.district.walk.blocksTraffic(greekWins,pose,clock),
+        });
         top = Math.max(unit * 3, ...entries.map(([, g]) => g.h + unit), ...(campus.buildings || []).map((b) => b[4] + unit));
         for (const [id, g] of entries) keys.set(id, { id, g, ...labelFor(id, g) });
         if (surfaceModel.lots.length) {
-          surfaceLots=ParkingSurfaceLots.build(THREE,surfaceModel,makeCar,poseCar,CAR_Y);
+          surfaceLots=ParkingSurfaceLots.build(THREE,surfaceModel,makeCar,poseCar,CAR_Y,makeCarBody(0xffffff));
           vehicles.add(surfaceLots.group);
         }
         if (campus.landmarks.arena && typeof ParkingArena !== 'undefined') {
@@ -920,7 +1162,8 @@
         }
         buildBase(campus, entries, turnPockets);
         if (board) {
-          highway = ParkingHighwayScene.build(THREE, batch, makeBatch, makeCar, poseCar);
+          const groundRoads = [...campus.roads,...(campus.outerStreets ?? []).flatMap(district=>district.roads)];
+          highway = ParkingHighwayScene.build(THREE, batch, makeBatch, makeCar, poseCar, groundRoads);
           stage.add(highway.group);
         }
         if (campus.eola) {
@@ -935,12 +1178,12 @@
         if (campus.detail) mall = {x: 176, z: -242, w: 190, d: 375, h: 19};
         if (campus.waterTower) {
           const tower = campus.waterTower;
-          stage.add(buildWaterTower(tower));
+          stage.add(buildWaterTower(makeBatch(),tower));
           top = Math.max(top, tower.height + unit);
         }
         if (campus.stadium) {
           const spec = campus.stadium;
-          const game = ParkingStadium.build(THREE, makeBatch, spec);
+          const game = ParkingStadium.build(THREE, batch, spec, environmentTint);
           stage.add(game.group);
           top = Math.max(top, spec.h + unit);
           const screen=game.scoreboard.screen.position;
@@ -949,11 +1192,12 @@
               w:60,d:28,h:26,targetY:screen.y}};
         }
         for (const rec of keys.values()) {
-          rec.normal = buildGarage(rec.g, false);
-          rec.selected = buildGarage(rec.g, true);
-          rec.parked = buildParkedCars(rec.id, rec.g);
-          rec.glow = buildGarageGlow(rec.id, rec.g);
-          rec.lights = buildGarageLights(rec.id, rec.g);
+          const plan = ParkingDecks.plan(rec.id,rec.g);
+          rec.normal = buildGarage(rec.id,rec.g,plan,false);
+          rec.selected = buildGarage(rec.id,rec.g,plan,true);
+          rec.parked = buildParkedCars(rec.id,plan);
+          rec.glow = buildGarageGlow(rec.id,plan);
+          rec.lights = buildGarageLights(rec.id,plan);
           stage.add(rec.normal, rec.selected, rec.parked.mesh, rec.glow.group);
         }
       }
@@ -1060,8 +1304,9 @@
           duskLights.visible = lighting.glow > .025;
           duskLights.material.opacity = lighting.glow;
         }
+        buildingWindows?.update(clock,lighting.glow);
         if (streetPools) setSpill(streetPools, lighting.glow * .32);
-        stadium?.game.update(football);
+        stadium?.game.update(football, lighting);
         arena?.update(basketball, clock, lighting);
         greekWins = wins;
         if (greek) {
@@ -1081,7 +1326,8 @@
         if (Number.isFinite(clock)) journeys?.add(Math.floor(clock / ParkingReplay.SLOT) * ParkingReplay.SLOT, samples);
         const expressway = highway?.update(clock, lighting.glow);
         eola?.update(clock,lighting.glow);
-        surfaceLots?.update(clock);
+        surfaceLots?.update(clock,samples);
+        streetSignals?.update(clock);
         traffic(clock); invalidate();
         return expressway;
       },
@@ -1091,12 +1337,13 @@
       greekStatus() { return greek?.district.state; },
       debug() {
         return { renderer, scene, camera, render, focused, yaw, pitch, zoom, phase, target: target.toArray(),
-          viewHeight, routes, lighting, stadium: stadium?.game, arena, greek, highway, eola, surfaceLots, cars: cars.filter((car) => car.state).map((car) => ({ ...car.state })),
+          viewHeight, routes, lighting, stadium: stadium?.game, arena, greek, highway, eola, surfaceLots, streetSignals,
+          cars: streetCars.map(car => ({...car})),
           parked: Object.fromEntries([...keys].map(([id, rec]) => [id, rec.parked])) };
       }
     };
   }
 
   if (typeof window !== 'undefined') window.createParkingScene = createParkingScene;
-  if (typeof module !== 'undefined') module.exports = {lightingPalette, wheelAction, zoomAnchor};
+  if (typeof module !== 'undefined') module.exports = {buildStreetSignals, buildWaterTower, buildEngineeringCenter, lightingPalette, sceneryTreeScale, wheelAction, zoomAnchor};
 }());

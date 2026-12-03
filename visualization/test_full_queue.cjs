@@ -1,7 +1,7 @@
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const traffic = require('./traffic.js');
-const {layoutCampus, interiorsOverlap} = require('./map-layout.js');
+const {layoutCampus, interiorsOverlap, polygonOverlapArea} = require('./map-layout.js');
 global.window = {};
 require('./campus.js');
 
@@ -95,7 +95,7 @@ test('the original queue enters even when measured occupancy stays full', () => 
 test('every garage can stage more than one car clear of buildings without blocking all departures', () => {
   for (const source of Object.values(window.UCFCampus)) {
     const {routes,campus} = getLayout(source);
-    const boxes=[...campus.buildings,...Object.values(campus.garages).map(g=>[g.x,g.z,g.w,g.d])];
+    const boxes=campus.buildings, garages=Object.values(campus.garages).map(g=>g.polygon);
     for (const [id,paths] of Object.entries(routes)) {
       const sim=traffic.createJourneys({[id]:paths});
       let departing = false;
@@ -108,7 +108,8 @@ test('every garage can stage more than one car clear of buildings without blocki
         for(const {x,z,dx,dz} of cars) {
           const w=traffic.CAR.width/2, l=traffic.CAR.length/2;
           const footprint=[[-l,-w],[l,-w],[l,w],[-l,w]].map(([f,r])=>[x+dx*f-dz*r,z+dz*f+dx*r]);
-          assert.ok(!boxes.some(b=>interiorsOverlap(b,footprint)),`${id} ${x},${z}`);
+          assert.ok(!boxes.some(b=>interiorsOverlap(b,footprint)) &&
+            !garages.some(p=>polygonOverlapArea(p,footprint)>.001),`${id} ${x},${z}`);
         }
       }
       assert.ok(departing, `${id} must keep an exit path open`);

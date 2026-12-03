@@ -373,7 +373,7 @@ const ParkingStadium = (() => {
     return {screen,update};
   }
 
-  function build(THREE, batch, spec) {
+  function build(THREE, batch, spec, ambient={value:new THREE.Color(1,1,1)}) {
     const {w,d,tailgates} = spec;
     const group = new THREE.Group();
     group.name = 'Acrisure Bounce House';
@@ -382,7 +382,11 @@ const ParkingStadium = (() => {
     bowl.position.set(spec.x,0,spec.z);
     bowl.rotation.y = spec.yaw;
     group.add(bowl);
-    const art = batch(THREE), seats = batch(THREE), {quad} = art;
+    const fieldTint={value:ambient.value.clone()}, seatsTint={value:ambient.value.clone()};
+    const fieldLight=new THREE.Color(1.02,1.04,1.06), seatsLight=new THREE.Color(.80,.83,.89);
+    const art=batch(THREE,ambient), field=batch(THREE,fieldTint), tiers=batch(THREE,seatsTint);
+    const seats=batch(THREE,seatsTint), lamps=batch(THREE);
+    const turf=field.box, {quad} = art;
     const {box} = art, seated = seats.box;
     const seating = [];
     const loop = (a, b, c) => [[-a+c,-b], [a-c,-b], [a,-b+c], [a,b-c],
@@ -396,26 +400,26 @@ const ParkingStadium = (() => {
     };
     const y = 1.3, line = y + .19, fieldWidth = 48.8;
     box(0, .09, 0, 70, y-.09, 124, 0x63736a);
-    box(0, y, 0, 70, .17, 124, 0x3d925a);
-    for (let i = -5; i < 5; i++) box(0, y + .17, i * 9.144 + 4.572, fieldWidth, .015, 9.144, i % 2 === 0 ? 0x4aa362 : 0x438e53);
-    box(0, y + .17, -50.292, fieldWidth, .018, 9.144, INK);
-    box(0, y + .17, 50.292, fieldWidth, .018, 9.144, INK);
+    turf(0, y, 0, 70, .17, 124, 0x3d925a);
+    for (let i = -5; i < 5; i++) turf(0, y + .17, i * 9.144 + 4.572, fieldWidth, .015, 9.144, i % 2 === 0 ? 0x4aa362 : 0x438e53);
+    turf(0, y + .17, -50.292, fieldWidth, .018, 9.144, INK);
+    turf(0, y + .17, 50.292, fieldWidth, .018, 9.144, INK);
     for (const side of [-1, 1]) {
-      box(side * fieldWidth/2, line, 0, .65, .03, 109.728, WHITE);
-      box(0, line, side * 54.864, fieldWidth, .03, .70, WHITE);
-      box(0, line, side * 50, 26, .04, 2.3, GOLD);
-      box(0, 0, side * 56.5, .70, 7.5, .70, GOLD);
-      box(0, 7.5, side * 56.5, 7.25, .44, .45, GOLD);
-      for (const p of [-3.6, 3.6]) box(p, 7.5, side * 56.5, .44, 5, .44, GOLD);
+      turf(side * fieldWidth/2, line, 0, .65, .03, 109.728, WHITE);
+      turf(0, line, side * 54.864, fieldWidth, .03, .70, WHITE);
+      turf(0, line, side * 50, 26, .04, 2.3, GOLD);
+      turf(0, 0, side * 56.5, .70, 7.5, .70, GOLD);
+      turf(0, 7.5, side * 56.5, 7.25, .44, .45, GOLD);
+      for (const p of [-3.6, 3.6]) turf(p, 7.5, side * 56.5, .44, 5, .44, GOLD);
     }
     for (let i = -5; i <= 5; i++) {
-      box(0, line, i * 9.144, fieldWidth, .03, i === 0 ? .72 : .42, WHITE);
+      turf(0, line, i * 9.144, fieldWidth, .03, i === 0 ? .72 : .42, WHITE);
       if (i < 5) for (let yard = 1; yard < 5; yard++) for (const side of [-1, 1]) {
-        box(side * 8, line, i * 9.144 + yard * 1.8288, 1.05, .03, .37, WHITE);
+        turf(side * 8, line, i * 9.144 + yard * 1.8288, 1.05, .03, .37, WHITE);
       }
     }
-    box(0, line + .04, 0, 7.8, .03, 5.3, INK);
-    box(0, line + .08, 0, 5.3, .02, 2.5, GOLD);
+    turf(0, line + .04, 0, 7.8, .03, 5.3, INK);
+    turf(0, line + .08, 0, 5.3, .02, 2.5, GOLD);
 
     // Seven chamfered tiers leave the whole field visible from above.
     let inner = loop(33, 60, 9), base = y;
@@ -425,8 +429,8 @@ const ParkingStadium = (() => {
       const v = (p, h) => [p[0], h, p[1]];
       for (let i = 0; i < 8; i++) {
         const j = (i + 1) % 8;
-        quad(v(inner[i], base), v(inner[j], base), v(inner[j], top), v(inner[i], top), 0x4b584f);
-        quad(v(outer[i], top), v(inner[i], top), v(inner[j], top), v(outer[j], top), tier % 2 ? 0x7c847b : 0x66736b);
+        tiers.quad(v(inner[i], base), v(inner[j], base), v(inner[j], top), v(inner[i], top), 0x4b584f);
+        tiers.quad(v(outer[i], top), v(inner[i], top), v(inner[j], top), v(outer[j], top), tier % 2 ? 0x7c847b : 0x66736b);
         const a = outer[i].map((val, k) => mix(val, inner[i][k], .47));
         const b = outer[j].map((val, k) => mix(val, inner[j][k], .47));
         const count = Math.floor(Math.hypot(b[0] - a[0], b[1] - a[1]) / 4.7);
@@ -451,9 +455,26 @@ const ParkingStadium = (() => {
     const scoreboard=buildScoreboard(THREE);
     bowl.add(scoreboard.screen);
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-      box(sx * 74, 18, sz * 77, 1.6, 22, 1.6, 0xb4c5b9);
-      box(sx * 74, 39, sz * 77, 10, 3, 2.1, WHITE);
+      const x=sx*74,z=sz*77, yaw=Math.atan2(-x,-z);
+      const fx=Math.sin(yaw), fz=Math.cos(yaw);
+      box(x,18,z,1.6,22,1.6,0xb4c5b9);
+      box(x,38.7,z,12.4,4.1,1.7,0x60726e,yaw);
+      for (let row=0;row<2;row++) for (let col=0;col<6;col++) {
+        const along=(col-2.5)*1.94, px=x+along*fz+.91*fx, pz=z-along*fx+.91*fz;
+        const h=39.16+row*1.69;
+        box(px,h,pz,1.67,1.42,.36,0x8b9998,yaw);
+        lamps.box(px+.20*fx,h+.10,pz+.20*fz,1.49,1.22,.08,0xebf7ff,yaw);
+      }
     }
+    const lenses=lamps.mesh();
+    lenses.name='Stadium floodlight lenses';
+    lenses.material.transparent=true;
+    lenses.material.depthWrite=false;
+    lenses.renderOrder=2;
+    const pitch=field.mesh(), terraces=tiers.mesh();
+    pitch.name='Football field and markings';
+    terraces.name='Stadium seating tiers';
+    bowl.add(pitch,terraces,lenses);
 
     for (const seat of seating.sort((a,b) => a.rank - b.rank)) person(seated, ...seat.args);
     const stands = seats.mesh();
@@ -464,9 +485,8 @@ const ParkingStadium = (() => {
     const moving = [];
     for (const [i, [tx, tz]] of tailgates.entries()) {
       const px = tx, pz = tz;
-      const setup = batch(THREE);
+      const setup = batch(THREE,ambient);
       const booth = setup.box;
-      booth(px, .08, pz, 31, .20, 26, i % 2 ? 0x53695a : 0x506257);
       for (const side of [-1, 1]) {
         const cx = px + side * 6.8, cz = pz - 3;
         const color = i % 3 === 0 ? (side > 0 ? GOLD : WHITE) : (side < 0 ? GOLD : INK);
@@ -476,30 +496,39 @@ const ParkingStadium = (() => {
         booth(cx, 5.48, cz, 5.2, .62, 4.8, color);
         booth(cx, 1.2, cz+1, 5, .4, 2.8, 0x8d7857);
       }
-      booth(px + 9, .33, pz + 8, 3.8, 1.9, 7, 0xb7b2a1);
-      booth(px + 9, 2.18, pz + 8, 3.1, 1.35, 3.3, 0x577475);
       booth(px - 10, .34, pz + 7, 2.2, 1.7, 2.2, 0x373e3a);
       for (let j = 0; j < 5; j++) person(booth, px - 6 + j * 2.8, .3, pz + 4.4 + (j % 2) * 2.6, pick(j + i * 9), 1.22);
-      const fan = batch(THREE);
+      const fan = batch(THREE,ambient);
       person(fan.box, 0, 0, 0, pick(i + 24), 1.42);
-      moving.push({x: tx - 7, z: tz + 9, mesh: fan.mesh(), setup: setup.mesh()});
+      const tents=setup.mesh();
+      tents.name=`Tailgate tents · ${i+1}`;
+      tents.position.y=-.25;
+      moving.push({x: tx - 7, z: tz + 9, mesh: fan.mesh(), setup: tents});
     }
-    bowl.add(art.mesh());
+    const exterior=art.mesh();
+    exterior.name='Stadium exterior';
+    bowl.add(exterior);
     group.add(...moving.flatMap(p => [p.mesh, p.setup]));
     const players = [...offense, ...defense].map((_, i) => {
-      const p = batch(THREE);
+      const p = batch(THREE,fieldTint);
       person(p.box, 0, 0, 0, i < 11 ? GOLD : 0xe5f3ff, 1.38);
       p.box(0, 2.54, 0, 1.23, .97, 1.30, i < 11 ? INK : 0x416d99);
       const mesh = p.mesh(); bowl.add(mesh); return mesh;
     });
-    const football = batch(THREE);
+    const football = batch(THREE,fieldTint);
     football.box(0, 0, 0, 1.35, .68, .77, 0xdb783b);
     football.box(0, .68, 0, .63, .08, .25, WHITE);
     const ball = football.mesh(); bowl.add(ball);
     const fireworks = buildFireworks(THREE, 0, 0);
     bowl.add(fireworks.mesh);
-    function update(state = QUIET) {
+    function update(state = QUIET, lighting={}) {
       const {phase, mode, warmup, crowd, tailgate} = state;
+      // The venue batches are unlit; mix floodlight color only into surfaces inside the bowl.
+      const power=state.game && mode!=='quiet' ? ease(lighting.glow ?? 0) : 0;
+      fieldTint.value.copy(ambient.value).lerp(fieldLight,power);
+      seatsTint.value.copy(ambient.value).lerp(seatsLight,power);
+      lenses.visible=power>.02;
+      lenses.material.opacity=power;
       scoreboard.update(state.score, Boolean(state.game));
       fireworks.update(fireworksAt(state));
       const count = Math.round(crowd * seating.length);
@@ -522,7 +551,7 @@ const ParkingStadium = (() => {
         fan.mesh.visible = fan.setup.visible = i < Math.round(tailgate * moving.length);
         if (!fan.mesh.visible) continue;
         const t = phase * Math.PI * 2 + i * 1.84;
-        fan.mesh.position.set(fan.x + 4 * Math.sin(t), .33 + .13 * Math.abs(Math.sin(t * 5)), fan.z + 1.8 * Math.cos(t));
+        fan.mesh.position.set(fan.x + 4 * Math.sin(t), .08 + .13 * Math.abs(Math.sin(t * 5)), fan.z + 1.8 * Math.cos(t));
       }
     }
     update();

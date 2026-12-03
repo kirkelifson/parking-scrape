@@ -1,6 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const {create, incidentAt} = require('./highway.js');
+const {create, incidentAt, incidentPace} = require('./highway.js');
+const {frameProgress, SLOT} = require('./replay.js');
 const {separation} = require('./traffic.js');
 const day = Date.UTC(2025, 8, 19) / 1000;
 const mean = (model, hour) => Array.from({length:30}, (_,i) => model.at(day+hour*3600+i*110).filter(p=>p.road.startsWith('408')).length).reduce((a,b)=>a+b)/30;
@@ -9,11 +10,12 @@ test('free-flow SR 408 and I-4 move only a little faster than campus streets on 
   const {buildRoutes,createJourneys}=require('./traffic.js');
   global.window={}; require('./campus.js');
   const journeys=createJourneys(buildRoutes(window.UCFCampus.main));
-  journeys.add(day+12*3600,{A:[100,400,5,0]});
+  journeys.add(day+12*3600,{A:[100,400,48,0]});
   const street=[];
   for(let t=day+12*3600;t<day+14*3600;t+=45) {
-    const [a]=journeys.at(t), [b]=journeys.at(t+45);
-    if(a && b?.key===a.key) street.push(Math.hypot(a.x-b.x,a.z-b.z)/45);
+    const a=journeys.at(t).find(car=>car.id==='A' && car.direction==='in');
+    const b=a && journeys.at(t+45).find(car=>car.key===a.key);
+    if(b) street.push(Math.hypot(a.x-b.x,a.z-b.z)/45);
   }
   const campusCruise=Math.max(...street);
   assert.ok(campusCruise>.10&&campusCruise<.12);
@@ -32,6 +34,47 @@ test('free-flow SR 408 and I-4 move only a little faster than campus streets on 
     const ratio=speeds.sort((a,b)=>a-b)[speeds.length>>1]/campusCruise;
     assert.ok(ratio>1.03&&ratio<1.25,`${family} median is ${ratio.toFixed(2)}× campus cruise`);
   }
+});
+
+test('road poses beyond either endpoint retain the clamped position and heading', () => {
+  for(const road of create().roads.filter(r=>r.id.startsWith('408-'))) {
+    for(const [station,end] of [[-150,0],[road.length+150,road.length]]) {
+      const pose=road.pose(station,4.2);
+      assert.ok(Object.values(pose).every(Number.isFinite),`${road.id} pose at ${station} m must be finite`);
+      assert.deepEqual(pose,road.pose(end,4.2));
+    }
+  }
+});
+
+test('I-4 follows the two mapped carriageways across the Downtown core and the north edge', () => {
+  const {board}=require('./highway.js');
+  const model=create(), northEdge=board.z-board.d/2;
+  // Projected OSM way positions on the north edge and at Amelia, Livingston and Robinson.
+  const profiles=[
+    ['I4-South',1,[[413.3,-410],[385.7,-10],[392.2,203],[394.0,400]]],
+    ['I4-North',-1,[[453.9,-410],[430.5,-10],[438.8,203],[446.8,400]]],
+  ];
+  for(const [id,direction,points] of profiles) {
+    const road=model.roads.find(r=>r.id===id);
+    assert.equal(road.points.at(direction>0?0:-1)[2],northEdge);
+    for(const [x,z] of points) {
+      const nearest=Array.from({length:Math.ceil(road.length)+1},(_,s)=>road.pose(s))
+        .reduce((a,b)=>Math.abs(a.z-z)<Math.abs(b.z-z)?a:b);
+      assert.ok(Math.abs(nearest.x-x)<2,`${id} centerline drift at z=${z}`);
+      assert.ok(nearest.y>=8,`${id} should leave street clearance at z=${z}`);
+      assert.ok(direction*nearest.dz>.9);
+    }
+    assert.ok(road.points.slice(1).every(([x,y,z],i)=>{
+      const [a,b,c]=road.points[i];
+      return direction*(z-c)>0 && Math.abs(y-b)/Math.hypot(x-a,z-c)<.09;
+    }));
+  }
+  // Coverage is not geometry-only: both directions carry seekable traffic through the old cutoff.
+  const seen=new Set();
+  for(let t=day+16*3600;t<day+18*3600;t+=60) {
+    model.at(t).filter(p=>p.z<340 && p.z>-395 && p.y>=8).forEach(p=>seen.add(p.road));
+  }
+  for(const [id] of profiles) assert.ok(seen.has(id));
 });
 
 test('the raised Downtown expressway runs overnight and grows busier at rush hour', () => {
@@ -115,6 +158,30 @@ test('incidents clear in 30 replay minutes, including after seeking', () => {
   assert.ok(count>6);
 });
 
+test('at 1× the crash stays visible long enough to watch without changing its archive times', () => {
+  const event=Array.from({length:16},(_,i)=>incidentAt(day+14*3600+i*900)).find(Boolean);
+  assert.ok(event);
+  assert.equal(incidentPace(event.start-900),1);
+  assert.equal(incidentPace(event.clear+900),1);
+  assert.equal(incidentPace(NaN),1);
+  assert.ok(incidentPace(event.start-150)>1 && !incidentAt(event.start-150));
+  assert.ok(incidentPace(event.clear+150)>1 && !incidentAt(event.clear+150));
+  function visibleMs(speed) {
+    let frame=Math.floor(event.start/SLOT)*SLOT, phase=(event.start-frame)/SLOT, elapsed=0;
+    while (frame+phase*SLOT<event.clear && elapsed<40_000) {
+      const next=frameProgress(phase,16,speed/incidentPace(frame+phase*SLOT));
+      if(next.advance) frame+=SLOT;
+      phase=next.phase;
+      elapsed+=16;
+    }
+    assert.ok(frame+phase*SLOT>=event.clear,'playback must still advance through the crash');
+    return elapsed;
+  }
+  const one=visibleMs(1), two=visibleMs(2);
+  assert.ok(one>=15_000 && one<=20_000, `crash visible for ${one} ms at 1×`);
+  assert.ok(Math.abs(one/2-two)<=16, 'the selected speed multiplier still applies');
+});
+
 test('crashes occur on more days, still with some incident-free days', () => {
   const start=Date.UTC(2025,8,1)/1000;
   let days=0;
@@ -173,10 +240,31 @@ test('Chopper 2 peels off continuously and leaves via different edges before dis
   assert.equal(edges.size,3);
 });
 
-test('cars keep their identity when taking the flyover and drive onto South Street', () => {
+test('the mapped I-4 Express pair reaches the north edge and the westbound lanes feed SR 408', () => {
+  const model=create(), west=model.roads.find(r=>r.id==='I4-Express-South');
+  const east=model.roads.find(r=>r.id==='I4-Express-North');
+  assert.ok(west && east,'render both median carriageways');
+  assert.ok(Math.hypot(west.points[0][0]-427.8,west.points[0][2]+410)<1);
+  assert.ok(Math.hypot(east.points.at(-1)[0]-439.9,east.points.at(-1)[2]+410)<1);
+  let handoffs=0, last=new Map();
+  for(let t=day+16*3600;t<day+20*3600;t+=20) {
+    const cars=model.at(t);
+    for(const c of cars.filter(c=>c.road==='I4-to-408-West')) {
+      const before=last.get(c.id);
+      if(before?.road!==west.id) continue;
+      assert.ok(Math.hypot(c.x-before.x,c.y-before.y,c.z-before.z)<3);
+      assert.ok(c.opacity>.9 && Math.abs(c.z-416.5)<4);
+      handoffs++;
+    }
+    last=new Map(cars.map(c=>[c.id,c]));
+  }
+  assert.ok(handoffs>=2);
+});
+
+test('cars keep their identity through the SR 408 flyover split', () => {
   const model = create();
-  let last = new Map(), turned = false, reachedStreet = false;
-  for (let t=day+17*3600; t<day+18*3600; t+=15) {
+  let last = new Map(), turned = false;
+  for (let t=day+16*3600; t<day+21*3600; t+=15) {
     const cars = model.at(t);
     if (last.size) for (const c of cars) {
       if (c.road==='I4-to-408-East' && c.s<14) {
@@ -187,9 +275,75 @@ test('cars keep their identity when taking the flyover and drive onto South Stre
           turned = true;
         }
       }
-      reachedStreet ||= c.road==='I4-to-Downtown' && c.y===.12 && c.x>440;
     }
     last = new Map(cars.map(c=>[c.id,c]));
   }
-  assert.ok(turned && reachedStreet);
+  assert.ok(turned);
+});
+
+test('the northbound South Street exit takes the mapped bypass onto northbound Garland', () => {
+  const model=create(), exit=model.roads.find(r=>r.id==='I4-to-Downtown');
+  // OSM 1038854836 -> 1126631240 -> 1111925033 -> 209116835, in oneway order.
+  const end=exit.pose(exit.length);
+  assert.ok(Math.hypot(end.x-517.4,end.z-1169.1)<1 && end.dz<-.75 && end.y===.12, 'ramp joins Garland on the far side of South Street');
+  const last=new Map();
+  let viaSouthStreet=false, reachedGarland=false;
+  for(let t=day+17*3600;t<day+19*3600;t+=15) {
+    for(const c of model.at(t).filter(c=>c.road===exit.id)) {
+      const before=last.get(c.id);
+      if(before) assert.ok(Math.hypot(c.x-before.x,c.y-before.y,c.z-before.z)<2);
+      assert.ok(c.dz<.05);
+      viaSouthStreet ||= c.y===.12&&Math.hypot(c.x-425.9,c.z-1217.2)<2;
+      reachedGarland ||= c.y===.12&&c.x>513&&c.z<1167;
+      last.set(c.id,c);
+    }
+  }
+  assert.ok(viaSouthStreet && reachedGarland);
+});
+
+test('the SR 408 flyover joins I-4 northbound without disappearing or overlapping through traffic', () => {
+  const model=create(), ramp=model.roads.find(r=>r.id==='408-to-I4');
+  // OSM 842757629 -> 727482798 at Church Street and the I-4 added lane.
+  assert.ok(Math.hypot(ramp.points[0][0]-720,ramp.points[0][2]-1490)<2);
+  const end=ramp.pose(ramp.length);
+  assert.ok(Math.abs(end.z-1048.5)<2 && Math.abs(end.x-471.2)<10 && end.dz<-.95);
+  let last=new Map(), joined=new Set();
+  for(let t=day+15*3600;t<day+20*3600;t+=20) {
+    const cars=model.at(t), north=cars.filter(c=>c.road==='I4-North');
+    for(const c of north) {
+      const before=last.get(c.id);
+      if(before?.road===ramp.id) {
+        assert.ok(Math.hypot(c.x-before.x,c.y-before.y,c.z-before.z)<3);
+        assert.ok(c.opacity>.9);
+        joined.add(c.id);
+      }
+      if(joined.has(c.id)) for(const other of north) {
+        if(other!==c && Math.abs(c.s-other.s)<10) assert.ok(separation(c,other)>=0);
+      }
+    }
+    last=new Map(cars.map(c=>[c.id,c]));
+  }
+  assert.ok(joined.size>=3);
+});
+
+test('the westbound flyover adds a lane to SR 408 without clipping the through lane', () => {
+  const model=create(), start=day+6*3600;
+  const ramp=model.roads.find(r=>r.id==='I4-to-408-West');
+  assert.ok(Math.abs(ramp.pose(ramp.length).x+357.5)<1, 'joins at OSM way 593508533’s westbound node');
+  let last=new Map(), handoffs=0;
+  for(let t=start;t<start+8*3600;t+=12) {
+    const cars=model.at(t).filter(c=>c.road==='I4-to-408-West'||c.road==='408-West');
+    for(const a of cars) {
+      const before=last.get(a.id);
+      if(a.road==='408-West' && before?.road===ramp.id) {
+        assert.ok(Math.hypot(a.x-before.x,a.z-before.z)<2 && a.opacity>.9);
+        handoffs++;
+      }
+      if(a.x<-220) for(const b of cars) {
+        if(a.id!==b.id && Math.hypot(a.x-b.x,a.z-b.z)<8 && Math.abs(a.y-b.y)<2) assert.ok(separation(a,b)>=0);
+      }
+    }
+    last=new Map(cars.map(c=>[c.id,c]));
+  }
+  assert.ok(handoffs>=3);
 });

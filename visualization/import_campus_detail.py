@@ -9,6 +9,11 @@ from xml.etree import ElementTree as ET
 BOARD = 910
 LANDMARKS = {'arena': '157938230', 'union': '154245264', 'library': '154245274',
              'millican': '154740107', 'alumni': '159918660', 'recreation': '154739908'}
+# These have dedicated replay geometry (garages, stadium, and the reflecting pond).
+SPECIAL_WAYS = {*LANDMARKS.values(), '157938268', '157938262', '272718812',
+                '154740094', '154739900', '827224008', '154245218', '154245317', '154739922', '271290852'}
+# Grassed portions of the stadium grounds, excluding paved plazas and pitches.
+TAILGATE_LAWNS = ('1467842804', '1467842812', '1467842863', '1467842865')
 
 
 def tags(element):
@@ -48,6 +53,47 @@ def quantize(points):
     return [[round(x, 1), round(z, 1)] for x,z in points]
 
 
+def building_ring(raw):
+    if len(raw) < 4 or raw[0] != raw[-1]:
+        return []
+    points = quantize(simplify(raw, .35)[:-1])
+    return [p for i, p in enumerate(points) if p != points[i-1]]
+
+
+def contains(ring, point):
+    x, z = point
+    return sum((a[1] > z) != (b[1] > z) and x < a[0]+(b[0]-a[0])*(z-a[1])/(b[1]-a[1])
+               for a,b in zip(ring, ring[1:]+ring[:1])) % 2
+
+
+def building(oid, raw, t, holes=()):
+    if t.get('building') in (None, 'no', 'roof', 'terrace'):
+        return None
+    polygon = building_ring(raw)
+    if len(polygon) < 3 or area(polygon) < 65:
+        return None
+    (left, top), (right, bottom) = bounds(raw)
+    if not (-BOARD <= left < right <= BOARD and -BOARD <= top < bottom <= BOARD):
+        return None
+
+    def positive(value):
+        try:
+            v = float(value)
+            return v if math.isfinite(v) and v > 0 else None
+        except ValueError:
+            return None
+
+    levels = positive(t.get('building:levels', ''))
+    height = positive(t.get('height', '').removesuffix(' m'))
+    if height is None and levels is not None:
+        height = levels * 3.1
+    return {'id': oid, 'kind': t['building'], **({'name': t['name']} if 'name' in t else {}),
+            **({'levels': levels} if levels else {}),
+            **({'height': round(height, 1)} if height else {}),
+            'bounds': [round(v, 2) for v in ((left+right)/2, (top+bottom)/2, right-left, bottom-top)],
+            'polygon': polygon, **({'holes': holes} if holes else {})}
+
+
 def clip(points):
     for i, side in ((0, -1), (0, 1), (1, -1), (1, 1)):
         out = []
@@ -76,10 +122,12 @@ def collect(root):
     if mall is None:
         raise ValueError('Missing Memory Mall multipolygon 4118731')
     lawns = [points(ways[m.attrib['ref']])[:-1] for m in mall.findall('member') if m.attrib['role'] == 'outer']
-    details: dict = {k: [] for k in ('paths', 'water', 'parking', 'fields', 'woods', 'smallBuildings', 'plazas')}
+    details: dict = {k: [] for k in ('paths', 'water', 'parking', 'fields', 'woods', 'plazas', 'buildings')}
     details['mall'] = [quantize(p) for p in sorted(lawns, key=lambda p: bounds(p)[0][1])]
     details['memorial'] = quantize([nodes['7783490103']])[0]
     details['reflecting'] = quantize(points(ways['272718812'])[:-1])
+    details['tailgateLawns'] = [quantize(clip(simplify(points(ways[oid]), .8)[:-1]))
+                                for oid in TAILGATE_LAWNS if oid in ways]
     details['landmarks'] = {}
     details['footprints'] = {}
     for key, oid in LANDMARKS.items():
@@ -88,6 +136,32 @@ def collect(root):
         details['landmarks'][key] = [round(v, 1) for v in ((left+right)/2, (top+bottom)/2, right-left, bottom-top)]
         details['footprints'][key] = quantize(simplify(raw, .65)[:-1])
     details['footprints']['stadium'] = quantize(simplify(points(ways['157938268']), .65)[:-1])
+    members = set()
+    for relation in root.findall('relation'):
+        t = tags(relation)
+        if t.get('type') != 'multipolygon' or 'building' not in t:
+            continue
+        outers, inners = [], []
+        for member in relation.findall('member'):
+            oid = member.attrib['ref']
+            role = member.attrib['role']
+            if member.attrib.get('type') != 'way' or role not in ('inner', 'outer'):
+                continue
+            raw = points(ways[oid]) if oid in ways else []
+            (outers if role == 'outer' else inners).append((oid, raw))
+        # For this extract all building members are full closed ways. Don't turn an
+        # incomplete relation into a solid building if the extract lacks a courtyard.
+        if not outers or any(not building_ring(raw) for _, raw in [*outers, *inners]):
+            continue
+        members.update(oid for oid, _ in [*outers, *inners])
+        for oid, raw in outers:
+            if oid in SPECIAL_WAYS:
+                continue
+            rid = 'r' + relation.attrib['id'] + (f':w{oid}' if len(outers) > 1 else '')
+            holes = [building_ring(inner) for _, inner in inners if contains(raw, inner[0])]
+            feature = building(rid, raw, t, holes)
+            if feature:
+                details['buildings'].append(feature)
     for oid, w in ways.items():
         raw = points(w)
         if len(raw) < 2:
@@ -96,6 +170,10 @@ def collect(root):
         if left > BOARD or right < -BOARD or top > BOARD or bottom < -BOARD:
             continue
         t = tags(w)
+        if oid not in SPECIAL_WAYS and oid not in members:
+            feature = building('w' + oid, raw, t)
+            if feature:
+                details['buildings'].append(feature)
         closed = raw[0] == raw[-1]
         if t.get('highway') in ('footway', 'path', 'pedestrian', 'cycleway', 'steps') and t.get('footway') != 'crossing':
             if t.get('area') != 'yes' and sum(math.dist(a,b) for a,b in zip(raw,raw[1:])) >= 11:
@@ -118,15 +196,7 @@ def collect(root):
             details['fields'].append([t.get('sport') or leisure, p])
         elif t.get('area') == 'yes' and t.get('highway') == 'pedestrian':
             details['plazas'].append(p)
-        elif t.get('building') not in (None, 'roof', 'parking') and -BOARD < left < right < BOARD and -BOARD < top < bottom < BOARD:
-            width, depth = right-left, bottom-top
-            if 6 <= min(width,depth) and 65 <= width*depth <= 2000 and area(polygon) > width*depth*.4:
-                height = 11 if t.get('building') in ('residential','apartments','dormitory') else 6
-                try:
-                    height = min(22, max(4, float(t.get('building:levels', '')) * 3.1))
-                except (TypeError, ValueError):
-                    pass
-                details['smallBuildings'].append([round(v, 1) for v in ((left+right)/2,(top+bottom)/2,width,depth,height)])
+
     return details
 
 
@@ -138,7 +208,7 @@ def main():
     detail = collect(ET.parse(args.osm).getroot())
     js = '/* Generated by import_campus_detail.py. © OpenStreetMap contributors, ODbL. */\n'
     js += 'const UCFCampusDetail = {\n' + ',\n'.join(
-        '  ' + json.dumps(k) + ': ' + ('[\n    ' + ',\n    '.join(json.dumps(x,separators=(',',':')) for x in v) + '\n  ]' if isinstance(v,list) and v and isinstance(v[0],list) else json.dumps(v,separators=(',',':')))
+        '  ' + json.dumps(k) + ': ' + ('[\n    ' + ',\n    '.join(json.dumps(x,separators=(',',':')) for x in v) + '\n  ]' if isinstance(v,list) and v and isinstance(v[0],(list,dict)) else json.dumps(v,separators=(',',':')))
         for k,v in detail.items()) + '\n};\n'
     js += "if (typeof module !== 'undefined') module.exports = UCFCampusDetail;\n"
     args.output.write_text(js)

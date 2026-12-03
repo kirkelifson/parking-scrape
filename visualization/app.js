@@ -50,14 +50,14 @@
     if (arenaWalk && !(recorded >= arenaWalk.start && recorded < arenaWalk.end)) arenaWalk = null;
     basketball = ParkingStadium.gameAt(arenaWalk ? [arenaWalk.game] : basketballGames, recorded);
     const expressway = scene?.update(samples, recorded, history, football, manifest?.firstSeen, greekWins, basketball);
-    $('highway-note').hidden = !expressway || recorded === undefined;
+    $('highway-note').hidden = !expressway?.status || recorded === undefined;
     $('focus-incident').hidden = !expressway?.event;
     if (expressway && $('highway-detail').textContent !== expressway.status) $('highway-detail').textContent = expressway.status;
     const greek = scene?.greekStatus();
     const walking = greek?.walkers.some(p=>p.opacity>.1);
     $('greek-note').hidden = !greek?.party && !walking;
     $('focus-walk').hidden = !walking;
-    const greekText = greek?.party ? 'Simulated victory party · Greek Park' : 'Simulated fan walk · Tailgate to Greek Park';
+    const greekText = greek?.party ? 'Victory party · Greek Park' : 'Fan walk · Tailgate to Greek Park';
     if ($('greek-detail').textContent !== greekText) $('greek-detail').textContent = greekText;
     if (recorded === undefined) return;
     refreshGame(recorded);
@@ -208,7 +208,8 @@
     if (!ready()) return [];
     const history = [];
     // Include delayed departures on the longest alternate routes when seeking.
-    for (let i = frame - 1; i >= 0 && i >= frame - 28; i--) {
+    const lookback = campus === 'main' ? ParkingTraffic.MAIN_TRAFFIC_HISTORY_SLOTS : 28;
+    for (let i = frame - 1; i >= 0 && i >= frame - lookback; i--) {
       const [t, ...items] = frames[i];
       if (frames[i + 1][0] - t !== SLOT) break;
       history.push([t, Object.fromEntries(manifest.garages.map((id, k) => [id, items[k]]))]);
@@ -477,7 +478,7 @@
     const sample = samples[selected];
     $('references').hidden = !entry;
     if (!entry) {
-      $('detail-info').textContent = selectedLot ? `${selectedLot} · Simulated surface parking` :
+      $('detail-info').textContent = selectedLot ? `${selectedLot} · Surface parking` :
         'Select a garage to zoom in and open its map and photo references.';
       return;
     }
@@ -517,6 +518,7 @@
     $('campus-index').textContent = `CAMPUS ${index} / 02`;
     $('campus-title').textContent = title;
     $('focus-mall').hidden = key !== 'main';
+    $('focus-hec').hidden = key !== 'main';
     $('focus-arena').hidden = key !== 'main';
     $('focus-greek').hidden = key !== 'main';
     $('focus-lots').hidden = key !== 'main';
@@ -591,7 +593,10 @@
       else {
         const watchingBasketball = campus==='main' && gameVenue==='arena' && basketball?.mode==='play';
         const scorePace = watchingBasketball && basketball.game.linescore?.scoring ? 8 : 1;
-        const progress = frameProgress(phase, now - lastTick, Number($('speed').value) / scorePace);
+        const clock = previousTime+phase*SLOT;
+        const crashPace = campus==='downtown' && scene ? ParkingHighway.incidentPace(clock) : 1;
+        const elapsed = now - lastTick;
+        const progress = frameProgress(phase, elapsed, Number($('speed').value) / (scorePace * crashPace));
         if (progress.advance) {
           phase = .999;
           void step(1, true, progress.phase);
@@ -626,6 +631,9 @@
     $('zoom-in').addEventListener('click', () => scene?.zoomBy(1.28));
     $('zoom-out').addEventListener('click', () => scene?.zoomBy(1 / 1.28));
     $('focus-mall').addEventListener('click', () => { focusGarage(null); scene?.focus('mall'); });
+    $('focus-hec').addEventListener('click', event => {
+      event.currentTarget.blur(); focusGarage(null); gameVenue = null; scene?.focus('hec'); updateScene();
+    });
     $('focus-arena').addEventListener('click', event => {
       event.currentTarget.blur(); focusGarage(null); gameVenue = 'arena'; scene?.focus('arena'); updateScene();
     });
@@ -658,6 +666,7 @@
     $('play').addEventListener('click', () => setPlaying(!playing));
     $('prev').addEventListener('click', () => { setPlaying(false); void step(-1); });
     $('next').addEventListener('click', () => { setPlaying(false); void step(1); });
+    $('jump-downtown').addEventListener('click', () => { setPlaying(false); void seek(downtownStart, false, null, 'downtown'); });
     $('games').addEventListener('change', event => {
       const game = jumps.get(event.target.value);
       event.target.value = '';

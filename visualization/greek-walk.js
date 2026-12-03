@@ -31,7 +31,7 @@ const ParkingGreekWalk = (() => {
     }).sort((a,b)=>b.final-a.final);
   }
 
-  function create(houses,origin=[675,-787]) {
+  function create(houses,origin) {
     const routes=new Map(), plans=new WeakMap();
     for(const house of houses) {
       const points=[...middle.flatMap((points,i)=>[...points,crossings[i]]),...branches[house.index],

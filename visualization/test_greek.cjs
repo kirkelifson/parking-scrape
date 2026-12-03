@@ -17,7 +17,7 @@ test('fans walk from the tailgate to each Greek house using only designated cros
   const {create,signalAt} = require('./greek-walk.js');
   const source=window.UCFCampus.main;
   const {campus,corridors}=layoutCampus(source,traffic,Math.max(...source.size)/96);
-  const houses=housesFor(campus), walk=create(houses);
+  const houses=housesFor(campus), walk=create(houses,campus.stadium.tailgates[0]);
   for(const house of houses) {
     const e={house:house.index,final:80000};
     const plan=walk.plan(e);
