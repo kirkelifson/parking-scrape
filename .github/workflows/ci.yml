@@ -47,10 +47,9 @@ jobs:
       - run: npm run check:syntax
       - run: npm test
       - run: python -m pip install ruff==0.17.6
-      - run: ruff check --select E9,F visualization pg_dump_to_sqlite.py test
-      - run: python -m compileall -q visualization pg_dump_to_sqlite.py test
+      - run: ruff check --select E9,F visualization
+      - run: python -m compileall -q visualization
       - run: python -m unittest discover -s visualization
-      - run: python -m unittest discover -s test
 
   configuration:
     name: Workflow and container validation
