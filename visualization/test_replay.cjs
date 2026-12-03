@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { locate, advance, coverage, flows, firstReading, hasStarted, campusAt, campusActivity,
-  daylight, dayWindow, dayFrame, frameProgress, parseDate, DAY, SLOT } = require('./replay.js');
+const { locate, advance, coverage, flows, firstReading, hasStarted, campusAt, campusActivity, downtownSwitchTime,
+  daylight, dayWindow, dayFrame, leadInFrame, frameProgress, parseDate, DAY, SLOT } = require('./replay.js');
 
 const months = [{first: 900, last: 2700}, {first: 90000, last: 91800}];
 
@@ -43,6 +43,13 @@ test('Downtown unlocks at either garage’s first valid bin and seeking back fal
   assert.equal(campusAt('downtown',DAY+SLOT-1,DAY+SLOT),'main');
   assert.equal(campusAt('downtown',DAY+SLOT,DAY+SLOT),'downtown');
   assert.equal(campusAt('main',2*DAY,DAY+SLOT),'main');
+});
+
+test('explicit Downtown navigation jumps to its first frame, not when already in range', () => {
+  assert.equal(downtownSwitchTime(DAY,DAY+SLOT),DAY+SLOT);
+  assert.equal(downtownSwitchTime(2*DAY,DAY+SLOT),2*DAY);
+  assert.equal(downtownSwitchTime(undefined,DAY+SLOT),DAY+SLOT);
+  assert.equal(downtownSwitchTime(DAY,null),null);
 });
 
 test('daily activity uses the selected campus and does not turn missing readings into zero flow', () => {
@@ -89,6 +96,20 @@ test('a day scrub selects the closest real reading without leaving that day', ()
   assert.equal(dayFrame(rows, window, 3), 2);
   assert.equal(dayFrame(rows, window, 95), 2);
   assert.equal(dayFrame(rows, dayWindow(rows, 3 * DAY), 20), -1);
+});
+
+test('an event lead-in starts one slot before arrivals, including off-grid arrival times', () => {
+  const rows = [[DAY+SLOT], [DAY+2*SLOT], [DAY+3*SLOT], [DAY+4*SLOT]];
+  const day = dayWindow(rows, DAY);
+  assert.deepEqual(leadInFrame(rows, DAY+3*SLOT, day), {index:1, phase:0});
+  assert.deepEqual(leadInFrame(rows, DAY+3.5*SLOT, day), {index:1, phase:.5});
+});
+
+test('an event lead-in never skips to arrival when an earlier reading exists', () => {
+  const rows = [[DAY-SLOT], [DAY+SLOT], [DAY+5*SLOT], [DAY+6*SLOT]];
+  const day = dayWindow(rows, DAY);
+  assert.deepEqual(leadInFrame(rows, DAY+5*SLOT, day), {index:1, phase:0});
+  assert.equal(leadInFrame(rows, DAY+SLOT, day), null, 'no pre-arrival reading on the game date');
 });
 
 test('fractional progress carries across adjacent readings at default and slower speeds', () => {

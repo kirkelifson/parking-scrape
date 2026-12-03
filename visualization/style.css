@@ -39,8 +39,6 @@
 .day-track input::-webkit-slider-thumb,#scrub::-webkit-slider-thumb{border-color:var(--black);background:var(--gold-light);box-shadow:0 0 0 1px var(--gold-line)}
 .day-track input::-moz-range-thumb,#scrub::-moz-range-thumb{border-color:var(--black);background:var(--gold-light)}
 .daylight{border-color:var(--gold-line);border-radius:0;background:var(--gold-wash);color:var(--gold-light)}
-.downtown-history{margin-top:10px;padding:6px 8px;border:1px solid var(--gold-line);background:var(--panel);font:10px/1.4 var(--mono);max-width:min(260px,62vw)}
-.downtown-history button{pointer-events:auto;margin-top:4px;padding:4px 6px;color:var(--gold);font:inherit;text-align:left}
 .parking-scene-label[data-unrecorded=true] .parking-scene-code{background:var(--coverage-0)!important;color:var(--ink)!important}
 .football{--game-accent:var(--gold)}
 .mens-basketball{--game-accent:#82c7f1}

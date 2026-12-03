@@ -74,6 +74,11 @@ const ParkingReplay = (() => {
       ? 'downtown' : 'main';
   }
 
+  function downtownSwitchTime(time, first) {
+    if (!Number.isFinite(first)) return null;
+    return Number.isFinite(time) ? Math.max(time, first) : first;
+  }
+
   function campusActivity(frames, {start, first, end}, indices) {
     const activity = new Uint8Array(DAY / SLOT);
     for (let i = first; i < end; i++) {
@@ -95,6 +100,18 @@ const ParkingReplay = (() => {
     return time - frames[after - 1][0] < frames[after][0] - time ? after - 1 : after;
   }
 
+  function leadInFrame(frames, arrival, {first, end}) {
+    const stop = Math.min(end, lowerBound(frames, arrival));
+    if (stop <= first) return null;
+    const target = arrival - SLOT;
+    const next = lowerBound(frames, target);
+    const previous = Math.min(stop, next) - 1;
+    // A reading covers the rest of its slot, but not a gap beyond that slot.
+    const offset = previous >= first ? target - frames[previous][0] : Infinity;
+    if (frames[next]?.[0] !== target && offset < SLOT) return {index:previous, phase:offset / SLOT};
+    return {index:Math.max(first, Math.min(stop - 1, next)), phase:0};
+  }
+
   function daylight(time) {
     if (!Number.isFinite(time)) return {light: 1, period: 'Day'};
     const hour = ((time % DAY + DAY) % DAY) / 3600;
@@ -111,8 +128,8 @@ const ParkingReplay = (() => {
     return progress >= 1 ? {advance: true, phase: Math.min(.999, progress - 1)} : {advance: false, phase: progress};
   }
 
-  return {SLOT, DAY, lowerBound, locate, advance, coverage, flows, firstReading, hasStarted, campusAt, campusActivity,
-    dayWindow, dayFrame, daylight, frameProgress, parseDate};
+  return {SLOT, DAY, lowerBound, locate, advance, coverage, flows, firstReading, hasStarted, campusAt, campusActivity, downtownSwitchTime,
+    dayWindow, dayFrame, leadInFrame, daylight, frameProgress, parseDate};
 })();
 
 if (typeof module !== 'undefined') module.exports = ParkingReplay;

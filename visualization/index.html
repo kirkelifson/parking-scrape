@@ -12,12 +12,12 @@
     const reportConsoleError = console.error;
     console.error = (...args) => { window.__errlog.push(args.map(String).join(' ')); reportConsoleError(...args); };
   </script>
-  <link rel="stylesheet" href="style.css?v=17">
+  <link rel="stylesheet" href="style.css?v=19">
   <script defer src="vendor/three.min.js?v=1"></script>
   <script defer src="campus-detail.js?v=2"></script>
   <script defer src="downtown-detail.js?v=1"></script>
   <script defer src="campus.js?v=9"></script>
-  <script defer src="replay.js?v=5"></script>
+  <script defer src="replay.js?v=7"></script>
   <script defer src="traffic.js?v=13"></script>
   <script defer src="map-layout.js?v=5"></script>
   <script defer src="landscape.js?v=5"></script>
@@ -33,7 +33,7 @@
   <script defer src="eola.js?v=2"></script>
   <script defer src="eola-scene.js?v=3"></script>
   <script defer src="scene.js?v=43"></script>
-  <script defer src="app.js?v=38"></script>
+  <script defer src="app.js?v=40"></script>
 </head>
 <body>
   <header class="masthead">
@@ -56,7 +56,7 @@
     </div>
     <nav class="campuses" aria-label="Campus">
       <button type="button" data-campus="main" aria-pressed="true">Main campus</button>
-      <button type="button" data-campus="downtown" aria-pressed="false" aria-describedby="downtown-start-note" disabled>Downtown</button>
+      <button type="button" data-campus="downtown" aria-pressed="false" disabled>Downtown</button>
     </nav>
     <div class="archive"><span class="eyebrow">HISTORICAL ARCHIVE</span><span id="archive-range">Reading SQLite export…</span></div>
   </header>
@@ -66,9 +66,6 @@
       <div id="labels" class="labels"></div>
       <div class="map-title">
         <p id="campus-index" class="eyebrow">CAMPUS 01 / 02</p><h2 id="campus-title">Main campus</h2>
-        <div id="downtown-history" class="downtown-history" hidden>
-          <p id="downtown-start-note"></p><button type="button" id="jump-downtown">Jump to first Downtown reading</button>
-        </div>
       </div>
       <div class="camera" aria-label="Camera controls">
         <button type="button" id="rotate-left" title="Rotate left" aria-label="Rotate left">↶</button>

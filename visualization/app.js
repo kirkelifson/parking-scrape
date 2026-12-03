@@ -2,12 +2,11 @@
 
 (() => {
   const $ = id => document.getElementById(id);
-  const {DAY, SLOT, lowerBound, locate, advance, coverage, flows, firstReading, hasStarted, campusAt, campusActivity,
-    dayWindow, dayFrame, daylight, frameProgress, parseDate} = ParkingReplay;
+  const {DAY, SLOT, lowerBound, locate, advance, coverage, flows, firstReading, hasStarted, campusAt, campusActivity, downtownSwitchTime,
+    dayWindow, dayFrame, leadInFrame, daylight, frameProgress, parseDate} = ParkingReplay;
   const stamp = seconds => new Date(seconds * 1000).toISOString();
   const dateStr = seconds => stamp(seconds).slice(0, 10);
   const displayDate = new Intl.DateTimeFormat('en-US', {weekday:'short', month:'short', day:'numeric', year:'numeric', hour:'numeric', minute:'2-digit', timeZone:'UTC'});
-  const shortDate = new Intl.DateTimeFormat('en-US', {month:'short', day:'numeric', year:'numeric', timeZone:'UTC'});
   const kickoffTime = new Intl.DateTimeFormat('en-US', {hour:'numeric', minute:'2-digit', timeZone:'UTC'});
   const gameModes = {pregame:'Pregame', play:'On field', halftime:'Halftime', postgame:'Postgame'};
   const sports = {football:['Football','college-football','FB'],
@@ -283,7 +282,6 @@
       refreshReadings();
       updateScene(previous !== t - SLOT);
     }
-    refreshCampusAvailability(t);
     refreshControls();
     if (j > frames.length - 4 && canStep(1) && i + 1 < manifest.months.length) getMonth(i + 1).catch(() => {});
   }
@@ -301,7 +299,6 @@
       t < startDay || t > endDay ? `Choose ${dateStr(startDay)} through ${dateStr(endDay)}.` : '';
     showDateError(message);
     if (message) { date.focus(); return; }
-    setPlaying(false);
     void seek(t, true);
   }
   function refreshDay(t) {
@@ -328,7 +325,7 @@
     dayRange.setAttribute('aria-valuetext', `${stamp(t).slice(11, 16)} on ${dateStr(t)}`);
   }
   function selectDayFrame(index, requested = frames[index][0]) {
-    setPlaying(false);
+    lastTick = 0;
     arenaWalk = null;
     ++requestId; pending = false;
     noteUntil = 0;
@@ -356,7 +353,8 @@
       const data = await getMonth(lookup.month);
       if (token !== requestId) return;
       let j = Math.min(data.length - 1, lowerBound(data, game ? t : lookup.time));
-      let tipoffPhase = 0;
+      let startPhase = 0, target = t, missedLeadIn = false;
+      let missing = game ? `NO ${startLabel(game).toUpperCase()} READING` : '';
       if (walk) {
         const first = lowerBound(data, Math.max(walk.day, walk.start));
         const end = lowerBound(data, Math.min(walk.day + DAY, walk.end));
@@ -368,34 +366,44 @@
         j = Math.max(first, Math.min(end - 1, j));
       } else if (game) {
         const times = ParkingStadium.gameWindow(game);
-        const {first, end} = dayWindow(data, game.day);
+        const gameDay = dayWindow(data, game.day);
+        const {first, end} = gameDay;
         if (first === end) return;
-        // Start basketball at tipoff using the preceding parking reading if it covers tipoff.
-        if (isBasketball(game) && times?.kickoff === t && j > first && data[j][0] > t && t - data[j-1][0] < SLOT) {
-          j--;
-          tipoffPhase = (t-data[j][0]) / SLOT;
+        if (times && venue(game) === 'stadium') {
+          target = times.arrival - SLOT;
+          const leadIn = leadInFrame(data, times.arrival, gameDay);
+          j = leadIn?.index ?? first;
+          startPhase = leadIn?.phase ?? 0;
+          missedLeadIn = !leadIn;
+          missing = missedLeadIn ? 'NO PRE-ARRIVAL READING' : 'GAP BEFORE ARRIVALS';
+        } else {
+          // Use the preceding reading when its slot covers tipoff.
+          if (times?.kickoff === t && j > first && data[j][0] > t && t - data[j-1][0] < SLOT) {
+            j--;
+            startPhase = (t-data[j][0]) / SLOT;
+          }
+          if (times && (j >= end || data[j][0] > times.end)) {
+            const before = j - 1;
+            if (before >= first && data[before][0] >= times.arrival && data[before][0] < times.end) j = before;
+          }
+          j = Math.max(first, Math.min(end - 1, j));
         }
-        if (times && (j >= end || data[j][0] > times.end)) {
-          const before = j - 1;
-          if (before >= first && data[before][0] >= times.arrival && data[before][0] < times.end) j = before;
-        }
-        j = Math.max(first, Math.min(end - 1, j));
       }
-      const diff = data[j][0] - t;
+      const diff = data[j][0] + startPhase * SLOT - target;
       noteUntil = 0;
-      if (game && !walk && gameTime(game) != null && Math.abs(diff) >= SLOT) {
+      if (game && !walk && gameTime(game) != null && (missedLeadIn || Math.abs(diff) >= SLOT)) {
         noteUntil = performance.now() + 4600;
-        statusMessage(`NO ${startLabel(game).toUpperCase()} READING · SHOWING ${stamp(data[j][0]).slice(11, 16)}`, true);
+        statusMessage(`${missing} · SHOWING ${stamp(data[j][0]).slice(11, 16)}`, true);
       } else if (explain && diff >= SLOT) noteJump(diff, 'NEXT READING');
       if (game) gameVenue = venue(game);
       arenaWalk = walk ? {...walk, game} : null;
-      selectFrame(lookup.month, data, j, tipoffPhase, game ? 'main' : preferredCampus);
+      selectFrame(lookup.month, data, j, startPhase, game ? 'main' : preferredCampus);
       if (game) {
         focusGarage(null);
         scene?.focus(gameVenue);
       }
       $('load-message').hidden = true;
-      if (walk && !matchMedia('(prefers-reduced-motion: reduce)').matches) setPlaying(true);
+      lastTick = 0;
     } catch (error) {
       if (token === requestId) showError(error);
     } finally { if (token === requestId) pending = false; }
@@ -426,25 +434,25 @@
   }
 
   function GarageName(id) { return id.length === 1 ? `Garage ${id}` : `${id} Garage`; }
-  function refreshCampusAvailability(t) {
+  function refreshCampusAvailability() {
     const tab = document.querySelector('[data-campus=downtown]');
-    const button = $('jump-downtown'), note = $('downtown-history');
-    const enabled = campusAt('downtown', t, downtownStart) === 'downtown';
-    tab.disabled = !enabled;
-    note.hidden = !manifest || enabled;
-    button.hidden = enabled || !Number.isFinite(downtownStart);
-    if (note.hidden) {
-      tab.removeAttribute('title');
-      tab.removeAttribute('aria-describedby');
-      return;
+    tab.disabled = !Number.isFinite(downtownStart);
+    tab.title = tab.disabled ? 'No Downtown readings in this archive' : '';
+  }
+  let campusJumpRequest;
+  function switchCampus(key) {
+    if (key==='downtown') {
+      const target=downtownSwitchTime(time(),downtownStart);
+      if(target===null) return;
+      if(target!==time()) {
+        void seek(target,false,null,key);
+        campusJumpRequest = requestId;
+        return;
+      }
     }
-    const message = Number.isFinite(downtownStart) ?
-      `Downtown readings begin ${shortDate.format(downtownStart * 1000)} at ${kickoffTime.format(downtownStart * 1000)}.` :
-      manifest.firstSeen ? 'No Downtown readings in this archive.' : 'Re-export the archive to enable Downtown history.';
-    $('downtown-start-note').textContent = message;
-    tab.title = message;
-    tab.setAttribute('aria-describedby', 'downtown-start-note');
-    if (!button.hidden) button.title = `Jump to ${displayDate.format(downtownStart * 1000)}`;
+    // Supersede a campus jump, not playback stepping across a month boundary.
+    if (pending && campusJumpRequest === requestId) { ++requestId; pending = false; }
+    showCampus(key);
   }
   function refreshReadings() {
     const reports = Object.keys(window.UCFCampus[campus].garages).map(id => samples[id]);
@@ -612,7 +620,7 @@
     }
     showCampus('main');
     refreshControls();
-    for (const button of document.querySelectorAll('[data-campus]')) button.addEventListener('click', () => showCampus(button.dataset.campus));
+    for (const button of document.querySelectorAll('[data-campus]')) button.addEventListener('click', () => switchCampus(button.dataset.campus));
     $('rotate-left').addEventListener('click', () => scene?.rotate(-1));
     $('rotate-right').addEventListener('click', () => scene?.rotate(1));
     $('zoom-in').addEventListener('click', () => scene?.zoomBy(1.28));
@@ -629,7 +637,7 @@
     for (const direction of ['arrivals','exits']) $('arena-' + direction).addEventListener('click', event => {
       const walk = fanWindow(shownGame, direction);
       if (!walk) return;
-      event.currentTarget.blur(); setPlaying(false);
+      event.currentTarget.blur();
       void seek(walk.target, false, shownGame, 'main', walk);
     });
     $('focus-greek').addEventListener('click', () => { focusGarage(null); scene?.focus('greek'); });
@@ -650,17 +658,15 @@
     $('play').addEventListener('click', () => setPlaying(!playing));
     $('prev').addEventListener('click', () => { setPlaying(false); void step(-1); });
     $('next').addEventListener('click', () => { setPlaying(false); void step(1); });
-    $('jump-downtown').addEventListener('click', () => { setPlaying(false); void seek(downtownStart, false, null, 'downtown'); });
     $('games').addEventListener('change', event => {
       const game = jumps.get(event.target.value);
       event.target.value = '';
       if (!game) return;
-      setPlaying(false);
       void seek(gameTime(game) ?? game.day, false, game);
     });
     $('date-jump').addEventListener('submit', jumpToDate);
     date.addEventListener('input', () => showDateError(''));
-    range.addEventListener('input', () => { setPlaying(false); void seek(startDay + Number(range.value) * DAY, true); });
+    range.addEventListener('input', () => { void seek(startDay + Number(range.value) * DAY, true); });
     dayRange.addEventListener('input', () => {
       if (!day) return;
       const slot = Number(dayRange.value);
@@ -693,6 +699,7 @@
         campusIndices[key] = manifest.garages.flatMap((id, i) => Object.hasOwn(data.garages, id) ? [i] : []);
       }
       downtownStart = firstReading(manifest.firstSeen, Object.keys(window.UCFCampus.downtown.garages));
+      refreshCampusAvailability();
       const first = manifest.months[0].first, last = manifest.months.at(-1).last;
       $('archive-range').textContent = `${dateStr(first)} → ${dateStr(last)}`;
       startDay = Math.floor(first / DAY) * DAY;
@@ -702,7 +709,8 @@
       const observer = new ResizeObserver(() => drawCalendar(archiveCoverage));
       observer.observe($('coverage'));
       loadGames(...await schedules);
-      await seek(manifest.recommended ?? first, false, null, hash.get('campus') === 'downtown' ? 'downtown' : 'main');
+      const initial=manifest.recommended ?? first, downtown=hash.get('campus')==='downtown';
+      await seek(downtown ? downtownSwitchTime(initial,downtownStart) ?? initial : initial, false, null, downtown ? 'downtown' : 'main');
       if (hash.get('garage')) focusGarage(hash.get('garage'));
       if (!matchMedia('(prefers-reduced-motion: reduce)').matches) setPlaying(true);
     } catch (error) { showError(error); }
