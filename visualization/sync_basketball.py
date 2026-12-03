@@ -352,7 +352,7 @@ def enrich(game, payload):
 
 
 def fetch(url):
-    request = Request(url, headers={'User-Agent': 'ucf-parking-replay/1.0'})
+    request = Request(url, headers={'User-Agent': 'citronaut.space/1.0'})
     for attempt in range(2):
         try:
             with urlopen(request, timeout=12) as response:

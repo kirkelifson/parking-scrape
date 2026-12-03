@@ -63,3 +63,5 @@
 #game-legend{display:inline-flex;gap:6px}
 #game-legend::before{content:none}
 #game-legend>span{color:var(--game-accent);border-bottom:1px solid}
+
+@media(max-width:360px){.masthead{flex-wrap:wrap}}

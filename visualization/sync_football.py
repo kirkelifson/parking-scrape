@@ -142,7 +142,7 @@ def add_summary(game, payload, *, preserve_timing=False):
 
 
 def fetch(path):
-    request = Request(ROOT + path, headers={'User-Agent': 'ucf-parking-replay/1.0'})
+    request = Request(ROOT + path, headers={'User-Agent': 'citronaut.space/1.0'})
     with urlopen(request, timeout=18) as response:
         return json.load(response)
 

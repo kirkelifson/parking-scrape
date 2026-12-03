@@ -278,7 +278,7 @@ def download(url, path) -> bytes:
         data = subprocess.run(['curl', '--fail', '--silent', '--show-error', '--location',
                                '--max-time', '35', url], capture_output=True, check=True).stdout
     else:
-        with urlopen(Request(url, headers={'User-Agent': 'parking-scrape baseball archive/1.0'}), timeout=35) as response:
+        with urlopen(Request(url, headers={'User-Agent': 'citronaut.space/1.0'}), timeout=35) as response:
             data = response.read()
     path.write_bytes(data)
     return data

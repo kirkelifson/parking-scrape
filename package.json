@@ -1,5 +1,5 @@
 {
-  "name": "parking-scrape",
+  "name": "citronaut.space",
   "private": true,
   "scripts": {
     "lint": "eslint visualization",

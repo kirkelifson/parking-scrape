@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#000000">
-  <title>UCF Parking Replay</title>
+  <title>citronaut.space</title>
   <script>
     window.__errlog = [];
     addEventListener('error', e => window.__errlog.push(e.message || e.target.src || 'Resource error'), true);
@@ -12,7 +12,7 @@
     const reportConsoleError = console.error;
     console.error = (...args) => { window.__errlog.push(args.map(String).join(' ')); reportConsoleError(...args); };
   </script>
-  <link rel="stylesheet" href="style.css?v=21">
+  <link rel="stylesheet" href="style.css?v=22">
   <script defer src="vendor/three.min.js?v=1"></script>
   <script defer src="campus-detail.js?v=4"></script>
   <script defer src="downtown-detail.js?v=2"></script>
@@ -62,7 +62,7 @@
         <path fill="#4f301d" d="M15 6h1v2h-1zm3 0h1v2h-1zm-2 3h3v1h-3z"/>
         <path fill="#8cbb5f" d="M8 11h4v1h3v-1h4v1h-1v1h-3v1h-3v-1H9v-1H8z"/>
       </svg>
-      <h1>UCF</h1>
+      <h1>citronaut.space</h1>
     </div>
     <nav class="campuses" aria-label="Campus">
       <button type="button" data-campus="main" aria-pressed="true">Main campus</button>
