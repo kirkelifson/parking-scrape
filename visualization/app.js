@@ -248,7 +248,6 @@
     rail.replaceChildren(...marks);
     caption.textContent = labels.join(' / ');
     caption.title = caption.textContent;
-    caption.hidden = !labels.length;
   }
 
   function recentTraffic() {

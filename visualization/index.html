@@ -12,7 +12,7 @@
     const reportConsoleError = console.error;
     console.error = (...args) => { window.__errlog.push(args.map(String).join(' ')); reportConsoleError(...args); };
   </script>
-  <link rel="stylesheet" href="style.css?v=22">
+  <link rel="stylesheet" href="style.css?v=23">
   <script defer src="vendor/three.min.js?v=1"></script>
   <script defer src="campus-detail.js?v=4"></script>
   <script defer src="downtown-detail.js?v=2"></script>
@@ -43,7 +43,7 @@
   <script defer src="eola-scene.js?v=6"></script>
   <script defer src="lake-claire.js?v=2"></script>
   <script defer src="scene.js?v=69"></script>
-  <script defer src="app.js?v=49"></script>
+  <script defer src="app.js?v=50"></script>
 </head>
 <body>
   <header class="masthead">
@@ -167,7 +167,7 @@
         <div id="day-game-rail" class="game-rail" aria-hidden="true"></div>
         <div class="track day-track"><canvas id="day-coverage" width="96" height="1" aria-hidden="true"></canvas><input type="range" id="day-scrub" min="0" max="95" value="0" aria-describedby="day-count day-game-caption" disabled></div>
         <div class="ticks day-ticks" aria-hidden="true"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>
-        <p id="day-game-caption" class="game-caption" hidden></p>
+        <p id="day-game-caption" class="game-caption"></p>
       </div>
     </div>
   </footer>
