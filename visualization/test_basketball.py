@@ -446,10 +446,12 @@ class ArchiveTests(unittest.TestCase):
                 basketball.seed_archive(output, seed, db)
             self.assertFalse(output.exists())
 
-    def test_active_season_uses_ending_year_and_covers_offseason_transition(self):
+    def test_active_season_uses_ending_year_without_reopening_past_seasons(self):
         self.assertEqual(basketball.active_seasons(date(2026, 12, 1)), [2027])
         self.assertEqual(basketball.active_seasons(date(2027, 1, 1)), [2027])
-        self.assertEqual(basketball.active_seasons(date(2027, 8, 1)), [2027, 2028])
+        self.assertEqual(basketball.active_seasons(date(2027, 4, 30)), [2027])
+        self.assertEqual(basketball.active_seasons(date(2027, 8, 1)), [])
+        self.assertEqual(basketball.active_seasons(date(2027, 10, 1)), [2028])
 
     def test_worker_seeds_before_fetch_and_retries_after_an_outage(self):
         with tempfile.TemporaryDirectory() as root:
@@ -470,14 +472,15 @@ class ArchiveTests(unittest.TestCase):
                     basketball.watch(output, seed, db)
                 pause.assert_called_once_with(86400)
 
-    def test_worker_backfills_unbundled_finals_even_when_schedule_refresh_fails(self):
+    def test_worker_retries_only_active_unbundled_finals(self):
         with tempfile.TemporaryDirectory() as root:
             seed, output, db = (Path(root) / f for f in ('seed.json', 'published.json', 'basketball.sqlite'))
-            games = basketball.schedule_games('mens-basketball', [match(), match('124'), match('125')], {})
+            games = basketball.schedule_games('mens-basketball',
+                                               [match(), match('124'), match('125', date='2023-01-09T00:30Z')], {})
             lines = [[2, 2], [1, 0]]
             for game in games:
                 game.update(finalScore=[3, 2], linescore={'periods': lines, 'away': 'FLA', 'ends': [None, None]})
-            output.write_text(json.dumps({'seasons': {'2024': games}}))
+            output.write_text(json.dumps({'seasons': {'2023': games[2:], '2024': games[:2]}}))
             seed.write_text(json.dumps({'seasons': {'2024': games[1:2]}}))
             calls = []
 
@@ -488,14 +491,30 @@ class ArchiveTests(unittest.TestCase):
                     if calls.count('123') == 1:
                         raise OSError('retry')
                     return basketball_summary(3, 2, lines, [scoring_play(2, '2:00', 3, 2)])
-                self.assertEqual(event_id, '125')
-                return basketball_summary(3, 2, lines, event_id='125')
+                self.fail(f'worker requested historical or bundled game {event_id}')
 
             with patch.object(basketball, 'sync', side_effect=OSError('cannot refresh schedules')), \
+                    patch.object(basketball, 'active_seasons', return_value=[2024]), \
                     patch.object(basketball, 'sleep', side_effect=[None, None, KeyboardInterrupt]):
                 with self.assertRaises(KeyboardInterrupt):
                     basketball.watch(output, seed, db, get_summary=fetch)
-            self.assertCountEqual(calls, ['123', '123', '125'])
-            saved = json.loads(output.read_text())['seasons']['2024']
-            self.assertEqual(saved[0]['linescore']['scoring'], [None, [[120, 3, 2, None]]])
-            self.assertEqual(saved[1:], games[1:])
+            self.assertEqual(calls, ['123', '123'])
+            saved = json.loads(output.read_text())['seasons']
+            self.assertEqual(saved['2024'][0]['linescore']['scoring'], [None, [[120, 3, 2, None]]])
+            self.assertEqual(saved['2024'][1:], games[1:2])
+            self.assertEqual(saved['2023'], games[2:])
+
+    def test_worker_seeds_offseason_but_never_calls_upstream(self):
+        with tempfile.TemporaryDirectory() as root:
+            seed, output, db = (Path(root) / f for f in ('seed.json', 'published.json', 'basketball.sqlite'))
+            games = basketball.schedule_games('mens-basketball', [match()], {})
+            seed.write_text(json.dumps({'seasons': {'2024': games}}))
+            with patch.object(basketball, 'sync') as refresh, \
+                    patch.object(basketball, 'backfill_scores') as summaries, \
+                    patch.object(basketball, 'active_seasons', return_value=[]), \
+                    patch.object(basketball, 'sleep', side_effect=KeyboardInterrupt):
+                with self.assertRaises(KeyboardInterrupt):
+                    basketball.watch(output, seed, db)
+            refresh.assert_not_called()
+            summaries.assert_not_called()
+            self.assertEqual(json.loads(output.read_text())['seasons'], {'2024': games})

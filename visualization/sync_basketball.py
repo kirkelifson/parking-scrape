@@ -431,9 +431,9 @@ def seed_archive(output, seed, db):
 
 
 def active_seasons(today):
-    if 7 <= today.month <= 10:
-        return [today.year, today.year + 1]
-    return [today.year + (today.month >= 11)]
+    if today.month >= 10:
+        return [today.year + 1]
+    return [today.year] if today.month <= 4 else []
 
 
 def merge_final(old, game):
@@ -575,17 +575,18 @@ def report_errors(errors):
 def watch(output, seed, db, *, get_summary=fetch):
     known = seed_archive(output, seed, db)
     while True:
-        try:
-            report_errors(sync(output, db, active_seasons(datetime.now(ORLANDO).date())))
-        except ARCHIVE_ERRORS as error:
-            report_errors([f'Basketball sync failed: {error}; retrying in 24 hours.'])
-        try:
-            # The shipped archive was already checked, including games with no
-            # usable play-by-play. Cache other successful checks for this run;
-            # transport failures stay pending and retry at the next refresh.
-            report_errors(backfill_scores(output, db, get=get_summary, known=known))
-        except ARCHIVE_ERRORS as error:
-            report_errors([f'Basketball score backfill failed: {error}; retrying in 24 hours.'])
+        seasons = active_seasons(datetime.now(ORLANDO).date())
+        if seasons:
+            try:
+                report_errors(sync(output, db, seasons))
+            except ARCHIVE_ERRORS as error:
+                report_errors([f'Basketball sync failed: {error}; retrying in 24 hours.'])
+            try:
+                # Only enrich the active season. Completed seasons are local
+                # history, even when their feeds never supplied play-by-play.
+                report_errors(backfill_scores(output, db, seasons, get=get_summary, known=known))
+            except ARCHIVE_ERRORS as error:
+                report_errors([f'Basketball score backfill failed: {error}; retrying in 24 hours.'])
         sleep(DAY)
 
 
@@ -597,13 +598,14 @@ def main():
     modes.add_argument('--full', action='store_true', help='refresh all requested seasons, including old summaries')
     modes.add_argument('--backfill-scores', action='store_true', help='fill missing timelines from saved final game summaries only')
     modes.add_argument('--seed-only', action='store_true', help='initialize or re-export SQLite without contacting sources')
-    modes.add_argument('--watch', action='store_true', help='seed, then refresh active seasons every 24 hours')
+    modes.add_argument('--watch', action='store_true', help='seed, then refresh the active October–April season daily')
     parser.add_argument('--db', type=Path, help='persistent SQLite archive')
     parser.add_argument('--seed', type=Path, default=DEFAULT_SEED, help='bundled JSON seed')
     parser.add_argument('--output', type=Path, default=DEFAULT_OUTPUT, help='generated browser JSON')
     args = parser.parse_args()
-    current = active_seasons(datetime.now(ORLANDO).date())
-    last = args.last if args.last is not None else current[-1]
+    today = datetime.now(ORLANDO).date()
+    current = active_seasons(today)
+    last = args.last if args.last is not None else (current[0] if current else today.year)
     if not FIRST_SEASON <= args.first <= last:
         parser.error(f'expected {FIRST_SEASON} <= --first <= --last')
     db = args.db or (DEFAULT_DATABASE if args.output.resolve() == DEFAULT_OUTPUT else args.output.with_suffix('.sqlite'))
@@ -614,7 +616,7 @@ def main():
             watch(args.output, args.seed, db)
             return 0
         seed_archive(args.output, args.seed, db)
-        if args.seed_only:
+        if args.seed_only or not (current or args.full or args.backfill_scores):
             if not args.output.is_file():
                 raise ValueError('no bundled, published or stored basketball archive')
             return 0

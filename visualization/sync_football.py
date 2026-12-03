@@ -161,10 +161,14 @@ def seed_archive(destination, seed, *, database=None):
     publish(database, destination, str(ORLANDO))
 
 
-def refresh_seasons(years, first, last, *, full, automatic, results_only, scores_only, today):
-    active = {today.year}
+def active_seasons(today):
     if today.month == 1:
-        active.add(today.year - 1)
+        return [today.year - 1]
+    return [today.year] if today.month >= 8 else []
+
+
+def refresh_seasons(years, first, last, *, full, automatic, results_only, scores_only, today):
+    active = active_seasons(today)
     if scores_only:
         refresh = []
     elif results_only:
@@ -282,7 +286,7 @@ def main():
     parser.add_argument('--last', type=int, default=today.year)
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument('--full', action='store_true', help='refresh even previously cached seasons and games')
-    modes.add_argument('--automatic', action='store_true', help='update this year and, in January, the previous season')
+    modes.add_argument('--automatic', action='store_true', help='update only the active August–January season')
     modes.add_argument('--seed-only', action='store_true', help='initialize or re-export the archive without fetching ESPN')
     modes.add_argument('--backfill-results', action='store_true', help='fill missing results for saved games from schedules only')
     modes.add_argument('--backfill-scores', action='store_true', help='fill missing quarter scores from completed game summaries')

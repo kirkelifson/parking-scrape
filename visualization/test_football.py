@@ -175,16 +175,17 @@ class FootballTests(unittest.TestCase):
         self.assertEqual({g['id']:g for g in result['2025'] if g['completed']}, {g['id']:g for g in old})
         self.assertIn('new', {g['id'] for g in result['2025']})
 
-    def test_autosync_discovers_new_games_in_the_offseason(self):
+    def test_autosync_makes_no_requests_in_the_offseason(self):
         with TemporaryDirectory() as tmp:
             path = Path(tmp) / 'games.json'
-            payload = {'requestedSeason': {'year': 2026}, 'events': [event('new', 'STATUS_SCHEDULED')]}
-            with patch('sync_football.fetch', return_value=payload) as fetch:
+            saved = schedule_games({'events': [event('saved')]})
+            path.write_text(json.dumps({'seasons': {'2025': saved}}))
+            with patch('sync_football.fetch', side_effect=OSError('unexpected request')) as fetch:
                 self.assertFalse(sync(path, 2016, 2026, automatic=True, today=date(2026,3,10)))
-                fetch.assert_called_once_with('teams/2116/schedule?season=2026')
-            self.assertEqual(json.loads(path.read_text())['seasons']['2026'][0]['id'], 'new')
+                fetch.assert_not_called()
+            self.assertEqual(json.loads(path.read_text())['seasons'], {'2025': saved})
 
-    def test_autosync_january_refreshes_both_seasons(self):
+    def test_autosync_january_only_finishes_the_fall_season(self):
         def response(url):
             year = int(url.split('=')[1])
             return {'requestedSeason': {'year': year}, 'events': [event(str(year), 'STATUS_SCHEDULED')]}
@@ -192,9 +193,8 @@ class FootballTests(unittest.TestCase):
             path = Path(tmp) / 'games.json'
             with patch('sync_football.fetch', side_effect=response) as fetch:
                 self.assertFalse(sync(path, 2016, 2026, automatic=True, today=date(2026,1,5)))
-                self.assertCountEqual([args[0] for args, _ in fetch.call_args_list],
-                                      ['teams/2116/schedule?season=2025', 'teams/2116/schedule?season=2026'])
-            self.assertEqual(set(json.loads(path.read_text())['seasons']), {'2025', '2026'})
+                fetch.assert_called_once_with('teams/2116/schedule?season=2025')
+            self.assertEqual(set(json.loads(path.read_text())['seasons']), {'2025'})
 
     def test_failed_upstream_refresh_can_restore_the_browser_export_from_sqlite(self):
         with TemporaryDirectory() as tmp:
