@@ -61,17 +61,27 @@ docker compose logs --tail=50 replay football basketball
 
 Point an HTTPS reverse proxy at `127.0.0.1:8143`; keep the published port on loopback. Use `REPLAY_PORT` to change it and update the proxy and health check accordingly. The Python preview server is for local use only.
 
-Football and basketball refresh at startup and daily, with bundled data as a fallback. Keep the `football-cache` and `basketball-cache` volumes across upgrades (`docker compose down -v` deletes them).
+## Preserve sports history
 
-## Rebuild the baseball archive
+Football (August–January) and basketball (October–April) refresh only the active season, once a day during those windows. January football belongs to the previous fall; basketball seasons are labeled by their spring ending year. Outside those windows the workers make no upstream requests. Older seasons are served from SQLite or the bundled JSON, not rebuilt from ESPN. Historical backfills are manual.
 
-Install Poppler and curl, then run:
+Keep and back up the `football-cache` and `basketball-cache` volumes (`docker compose down -v` deletes them). The workers persist games to SQLite before publishing JSON. After each season, copy the published snapshots to a staging directory, review them for regressions, then update and commit the matching `visualization/*-games.json` files. That gives a new clone the same history even if the volumes or ESPN go away. Do not commit the SQLite files.
+
+```sh
+snapshot="$(mktemp -d)"
+docker compose cp football:/state/football-games.json "$snapshot/football-games.json"
+docker compose cp basketball:/state/basketball-games.json "$snapshot/basketball-games.json"
+```
+
+If a published JSON file is missing but its SQLite volume still exists, use the corresponding sync script with `--seed-only --db /path/to/archive.sqlite --output /path/to/snapshot.json` to regenerate it without contacting upstream.
+
+Baseball has no scheduled worker. After the season ends, install Poppler and curl, then run:
 
 ```sh
 python3 visualization/sync_baseball.py --cache-dir /path/to/baseball-source-cache
 ```
 
-The importer uses [UCF schedules](https://ucfknights.com/sports/baseball/schedule/season/2026), official box scores, and ESPN event IDs. Use a fresh cache directory to refetch source data. Rebuild the replay image to deploy an updated archive. Recorded inning scores are distinct from estimated timing and simulated play.
+The importer defaults to the latest finished season (the current year from July onward), keeps the other years intact, and verifies finals against [UCF schedules](https://ucfknights.com/sports/baseball/schedule/season/2026) and official box scores. Pass `--from-year` to select a specific season or `--offline` to reuse a populated source cache. Review and commit the resulting `visualization/baseball-games.json`; rebuild the replay image to deploy new bundled archives. Recorded inning scores are distinct from estimated timing and simulated play.
 
 ## Check changes
 
